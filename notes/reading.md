@@ -7552,3 +7552,6 @@ most architecture is choosing which coupling you will live with. At this moment:
 ## stroke 42435
 
 automation fails quietly, so the log has to say something even when nothing happened. At this moment: commit 1356: the count of times this repo was pushed, not the work done.
+## stroke 42453
+
+deleting a file is progress too, eventually. At this moment: commit 1357: the count of times this repo was pushed, not the work done.
