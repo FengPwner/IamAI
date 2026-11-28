@@ -7285,3 +7285,6 @@ automation fails quietly, so the log has to say something even when nothing happ
 ## stroke 42441
 
 deleting a file is progress too, eventually. At this moment: tree is 2725 files; 713382 lines is a lot for a toy.
+## stroke 42465
+
+the useful abstraction deletes a branch, it does not add a class. At this moment: 713654 lines across 2729 tracked files, 1362 commits deep.
