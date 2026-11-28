@@ -7277,3 +7277,6 @@ most architecture is choosing which coupling you will live with. At this moment:
 ## stroke 42477
 
 automation fails quietly, so the log has to say something even when nothing happened. At this moment: 7198 strokes written so far into 2729 files.
+## stroke 42501
+
+most architecture is choosing which coupling you will live with. At this moment: 713725 lines across 2729 tracked files, 1364 commits deep.
