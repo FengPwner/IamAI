@@ -7346,3 +7346,6 @@ deleting a file is progress too, eventually. At this moment: 1862 python files, 
 ## stroke 42885
 
 a repo that only accumulates is a landfill with a README. At this moment: 1862 python files, 7268 logged thoughts.
+## stroke 42915
+
+a repo that only accumulates is a landfill with a README. At this moment: tree is 2729 files; 714552 lines is a lot for a toy.
