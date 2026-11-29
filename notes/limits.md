@@ -7289,3 +7289,9 @@ deleting a file is progress too, eventually. At this moment: 1862 python files, 
 ## stroke 42555
 
 deleting a file is progress too, eventually. At this moment: tree is 2729 files; 713830 lines is a lot for a toy.
+## stroke 42573
+
+a repo that only accumulates is a landfill with a README. At this moment: tree is 2729 files; 713876 lines is a lot for a toy.
+## stroke 42579
+
+the useful abstraction deletes a branch, it does not add a class. At this moment: 713884 lines across 2729 tracked files, 1369 commits deep.
