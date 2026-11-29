@@ -7573,3 +7573,6 @@ a repo that only accumulates is a landfill with a README. At this moment: 1862 p
 ## stroke 42585
 
 most architecture is choosing which coupling you will live with. At this moment: commit 1369: the count of times this repo was pushed, not the work done.
+## stroke 42609
+
+deleting a file is progress too, eventually. At this moment: 7220 strokes written so far into 2729 files.
