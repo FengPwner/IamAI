@@ -7304,3 +7304,9 @@ most architecture is choosing which coupling you will live with. At this moment:
 ## stroke 42657
 
 most architecture is choosing which coupling you will live with. At this moment: 1862 python files, 7230 logged thoughts.
+## stroke 42675
+
+commit history is the only honest documentation because it cannot be backdated. At this moment: 1862 python files, 7233 logged thoughts.
+## stroke 42681
+
+deleting a file is progress too, eventually. At this moment: commit 1375: the count of times this repo was pushed, not the work done.
