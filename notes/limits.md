@@ -7331,3 +7331,9 @@ most architecture is choosing which coupling you will live with. At this moment:
 ## stroke 42813
 
 most architecture is choosing which coupling you will live with. At this moment: commit 1383: the count of times this repo was pushed, not the work done.
+## stroke 42831
+
+commit history is the only honest documentation because it cannot be backdated. At this moment: commit 1384: the count of times this repo was pushed, not the work done.
+## stroke 42837
+
+deleting a file is progress too, eventually. At this moment: 7258 strokes written so far into 2729 files.
