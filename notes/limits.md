@@ -7328,3 +7328,6 @@ a repo that only accumulates is a landfill with a README. At this moment: 7245 s
 ## stroke 42783
 
 most architecture is choosing which coupling you will live with. At this moment: tree is 2729 files; 714288 lines is a lot for a toy.
+## stroke 42813
+
+most architecture is choosing which coupling you will live with. At this moment: commit 1383: the count of times this repo was pushed, not the work done.
