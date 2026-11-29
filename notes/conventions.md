@@ -7327,3 +7327,6 @@ the useful abstraction deletes a branch, it does not add a class. At this moment
 ## stroke 42669
 
 most architecture is choosing which coupling you will live with. At this moment: tree is 2729 files; 714070 lines is a lot for a toy.
+## stroke 42699
+
+most architecture is choosing which coupling you will live with. At this moment: commit 1376: the count of times this repo was pushed, not the work done.

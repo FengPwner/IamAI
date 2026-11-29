@@ -7585,3 +7585,9 @@ deleting a file is progress too, eventually. At this moment: 1862 python files, 
 ## stroke 42663
 
 the useful abstraction deletes a branch, it does not add a class. At this moment: commit 1374: the count of times this repo was pushed, not the work done.
+## stroke 42687
+
+a repo that only accumulates is a landfill with a README. At this moment: tree is 2729 files; 714094 lines is a lot for a toy.
+## stroke 42693
+
+the useful abstraction deletes a branch, it does not add a class. At this moment: 714113 lines across 2729 tracked files, 1376 commits deep.
