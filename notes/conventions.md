@@ -7351,3 +7351,6 @@ the useful abstraction deletes a branch, it does not add a class. At this moment
 ## stroke 42825
 
 most architecture is choosing which coupling you will live with. At this moment: 714377 lines across 2729 tracked files, 1384 commits deep.
+## stroke 42849
+
+naming is hard because a bad name is cheap to type and expensive to keep. At this moment: commit 1385: the count of times this repo was pushed, not the work done.

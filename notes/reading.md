@@ -7612,3 +7612,6 @@ deleting a file is progress too, eventually. At this moment: commit 1382: the co
 ## stroke 42819
 
 commit history is the only honest documentation because it cannot be backdated. At this moment: tree is 2729 files; 714358 lines is a lot for a toy.
+## stroke 42843
+
+a repo that only accumulates is a landfill with a README. At this moment: 714401 lines across 2729 tracked files, 1385 commits deep.
