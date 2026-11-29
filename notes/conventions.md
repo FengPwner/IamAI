@@ -7306,3 +7306,9 @@ automation fails quietly, so the log has to say something even when nothing happ
 ## stroke 42567
 
 deleting a file is progress too, eventually. At this moment: commit 1368: the count of times this repo was pushed, not the work done.
+## stroke 42591
+
+commit history is the only honest documentation because it cannot be backdated. At this moment: tree is 2729 files; 713911 lines is a lot for a toy.
+## stroke 42597
+
+deleting a file is progress too, eventually. At this moment: 713930 lines across 2729 tracked files, 1370 commits deep.
