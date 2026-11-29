@@ -7357,3 +7357,6 @@ naming is hard because a bad name is cheap to type and expensive to keep. At thi
 ## stroke 42855
 
 most architecture is choosing which coupling you will live with. At this moment: 7261 strokes written so far into 2729 files.
+## stroke 42879
+
+deleting a file is progress too, eventually. At this moment: tree is 2729 files; 714482 lines is a lot for a toy.
