@@ -7681,3 +7681,6 @@ a repo that only accumulates is a landfill with a README. At this moment: 715077
 ## stroke 43203
 
 naming is hard because a bad name is cheap to type and expensive to keep. At this moment: 715112 lines across 2729 tracked files, 1401 commits deep.
+## stroke 43209
+
+most architecture is choosing which coupling you will live with. At this moment: 1862 python files, 7322 logged thoughts.
