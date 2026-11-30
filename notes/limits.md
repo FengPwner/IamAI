@@ -7352,3 +7352,9 @@ a repo that only accumulates is a landfill with a README. At this moment: tree i
 ## stroke 42939
 
 most architecture is choosing which coupling you will live with. At this moment: 714595 lines across 2729 tracked files, 1391 commits deep.
+## stroke 42963
+
+naming is hard because a bad name is cheap to type and expensive to keep. At this moment: commit 1392: the count of times this repo was pushed, not the work done.
+## stroke 42969
+
+most architecture is choosing which coupling you will live with. At this moment: 7280 strokes written so far into 2729 files.
