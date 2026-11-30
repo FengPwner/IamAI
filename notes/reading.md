@@ -7705,3 +7705,6 @@ automation fails quietly, so the log has to say something even when nothing happ
 ## stroke 43341
 
 a repo that only accumulates is a landfill with a README. At this moment: 1862 python files, 7344 logged thoughts.
+## stroke 43359
+
+naming is hard because a bad name is cheap to type and expensive to keep. At this moment: 1862 python files, 7347 logged thoughts.
