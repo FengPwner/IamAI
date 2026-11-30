@@ -7396,3 +7396,6 @@ automation fails quietly, so the log has to say something even when nothing happ
 ## stroke 43113
 
 a repo that only accumulates is a landfill with a README. At this moment: 1862 python files, 7306 logged thoughts.
+## stroke 43137
+
+most architecture is choosing which coupling you will live with. At this moment: commit 1397: the count of times this repo was pushed, not the work done.
