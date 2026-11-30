@@ -7391,3 +7391,6 @@ commit history is the only honest documentation because it cannot be backdated. 
 ## stroke 43173
 
 commit history is the only honest documentation because it cannot be backdated. At this moment: commit 1399: the count of times this repo was pushed, not the work done.
+## stroke 43197
+
+a repo that only accumulates is a landfill with a README. At this moment: 7318 strokes written so far into 2729 files.
