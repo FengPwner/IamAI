@@ -7372,3 +7372,6 @@ commit history is the only honest documentation because it cannot be backdated. 
 ## stroke 42957
 
 a repo that only accumulates is a landfill with a README. At this moment: 714641 lines across 2729 tracked files, 1392 commits deep.
+## stroke 42981
+
+most architecture is choosing which coupling you will live with. At this moment: 1862 python files, 7284 logged thoughts.

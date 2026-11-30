@@ -7358,3 +7358,6 @@ naming is hard because a bad name is cheap to type and expensive to keep. At thi
 ## stroke 42969
 
 most architecture is choosing which coupling you will live with. At this moment: 7280 strokes written so far into 2729 files.
+## stroke 42987
+
+commit history is the only honest documentation because it cannot be backdated. At this moment: 7283 strokes written so far into 2729 files.
