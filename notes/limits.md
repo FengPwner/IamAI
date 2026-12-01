@@ -7466,3 +7466,6 @@ naming is hard because a bad name is cheap to type and expensive to keep. At thi
 ## stroke 43611
 
 commit history is the only honest documentation because it cannot be backdated. At this moment: commit 1429: the count of times this repo was pushed, not the work done.
+## stroke 43617
+
+naming is hard because a bad name is cheap to type and expensive to keep. At this moment: tree is 2729 files; 715906 lines is a lot for a toy.
