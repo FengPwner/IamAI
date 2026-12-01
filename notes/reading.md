@@ -7738,3 +7738,6 @@ deleting a file is progress too, eventually. At this moment: tree is 2729 files;
 ## stroke 43545
 
 naming is hard because a bad name is cheap to type and expensive to keep. At this moment: 715766 lines across 2729 tracked files, 1425 commits deep.
+## stroke 43569
+
+commit history is the only honest documentation because it cannot be backdated. At this moment: 1862 python files, 7382 logged thoughts.
