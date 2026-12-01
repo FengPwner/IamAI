@@ -7463,3 +7463,6 @@ deleting a file is progress too, eventually. At this moment: 715836 lines across
 ## stroke 43587
 
 naming is hard because a bad name is cheap to type and expensive to keep. At this moment: 1862 python files, 7385 logged thoughts.
+## stroke 43611
+
+commit history is the only honest documentation because it cannot be backdated. At this moment: commit 1429: the count of times this repo was pushed, not the work done.
