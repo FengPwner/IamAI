@@ -7765,3 +7765,6 @@ naming is hard because a bad name is cheap to type and expensive to keep. At thi
 ## stroke 43725
 
 deleting a file is progress too, eventually. At this moment: 7406 strokes written so far into 2729 files.
+## stroke 43749
+
+the useful abstraction deletes a branch, it does not add a class. At this moment: tree is 2729 files; 716148 lines is a lot for a toy.
