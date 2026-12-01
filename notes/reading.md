@@ -7717,3 +7717,6 @@ commit history is the only honest documentation because it cannot be backdated. 
 ## stroke 43437
 
 the useful abstraction deletes a branch, it does not add a class. At this moment: commit 1417: the count of times this repo was pushed, not the work done.
+## stroke 43443
+
+commit history is the only honest documentation because it cannot be backdated. At this moment: 7359 strokes written so far into 2729 files.
