@@ -7711,3 +7711,6 @@ naming is hard because a bad name is cheap to type and expensive to keep. At thi
 ## stroke 43389
 
 naming is hard because a bad name is cheap to type and expensive to keep. At this moment: tree is 2729 files; 715470 lines is a lot for a toy.
+## stroke 43413
+
+commit history is the only honest documentation because it cannot be backdated. At this moment: 715513 lines across 2729 tracked files, 1416 commits deep.
