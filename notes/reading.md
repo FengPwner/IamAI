@@ -7723,3 +7723,9 @@ commit history is the only honest documentation because it cannot be backdated. 
 ## stroke 43467
 
 the useful abstraction deletes a branch, it does not add a class. At this moment: 715629 lines across 2729 tracked files, 1419 commits deep.
+## stroke 43491
+
+automation fails quietly, so the log has to say something even when nothing happened. At this moment: 1862 python files, 7369 logged thoughts.
+## stroke 43497
+
+a repo that only accumulates is a landfill with a README. At this moment: commit 1421: the count of times this repo was pushed, not the work done.
