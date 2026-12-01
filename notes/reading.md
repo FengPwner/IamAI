@@ -7762,3 +7762,6 @@ deleting a file is progress too, eventually. At this moment: 716043 lines across
 ## stroke 43701
 
 naming is hard because a bad name is cheap to type and expensive to keep. At this moment: 1862 python files, 7404 logged thoughts.
+## stroke 43725
+
+deleting a file is progress too, eventually. At this moment: 7406 strokes written so far into 2729 files.
