@@ -7433,3 +7433,6 @@ a repo that only accumulates is a landfill with a README. At this moment: commit
 ## stroke 43407
 
 automation fails quietly, so the log has to say something even when nothing happened. At this moment: tree is 2729 files; 715505 lines is a lot for a toy.
+## stroke 43431
+
+naming is hard because a bad name is cheap to type and expensive to keep. At this moment: 715548 lines across 2729 tracked files, 1417 commits deep.
