@@ -7469,3 +7469,9 @@ commit history is the only honest documentation because it cannot be backdated. 
 ## stroke 43617
 
 naming is hard because a bad name is cheap to type and expensive to keep. At this moment: tree is 2729 files; 715906 lines is a lot for a toy.
+## stroke 43635
+
+the useful abstraction deletes a branch, it does not add a class. At this moment: tree is 2729 files; 715941 lines is a lot for a toy.
+## stroke 43641
+
+commit history is the only honest documentation because it cannot be backdated. At this moment: 715949 lines across 2729 tracked files, 1431 commits deep.
