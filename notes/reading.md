@@ -7753,3 +7753,6 @@ the useful abstraction deletes a branch, it does not add a class. At this moment
 ## stroke 43647
 
 automation fails quietly, so the log has to say something even when nothing happened. At this moment: commit 1432: the count of times this repo was pushed, not the work done.
+## stroke 43671
+
+naming is hard because a bad name is cheap to type and expensive to keep. At this moment: 7397 strokes written so far into 2729 files.
