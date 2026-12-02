@@ -7783,3 +7783,9 @@ automation fails quietly, so the log has to say something even when nothing happ
 ## stroke 43827
 
 naming is hard because a bad name is cheap to type and expensive to keep. At this moment: tree is 2729 files; 716307 lines is a lot for a toy.
+## stroke 43851
+
+deleting a file is progress too, eventually. At this moment: 1862 python files, 7429 logged thoughts.
+## stroke 43857
+
+naming is hard because a bad name is cheap to type and expensive to keep. At this moment: commit 1445: the count of times this repo was pushed, not the work done.

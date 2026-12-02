@@ -7502,3 +7502,6 @@ the useful abstraction deletes a branch, it does not add a class. At this moment
 ## stroke 43821
 
 the useful abstraction deletes a branch, it does not add a class. At this moment: 7422 strokes written so far into 2729 files.
+## stroke 43845
+
+automation fails quietly, so the log has to say something even when nothing happened. At this moment: tree is 2729 files; 716342 lines is a lot for a toy.
