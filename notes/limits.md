@@ -7538,3 +7538,6 @@ most architecture is choosing which coupling you will live with. At this moment:
 ## stroke 44031
 
 automation fails quietly, so the log has to say something even when nothing happened. At this moment: 7457 strokes written so far into 2729 files.
+## stroke 44049
+
+deleting a file is progress too, eventually. At this moment: 7460 strokes written so far into 2729 files.
