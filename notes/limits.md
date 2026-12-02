@@ -7523,3 +7523,6 @@ deleting a file is progress too, eventually. At this moment: 716490 lines across
 ## stroke 43929
 
 naming is hard because a bad name is cheap to type and expensive to keep. At this moment: 1862 python files, 7442 logged thoughts.
+## stroke 43947
+
+the useful abstraction deletes a branch, it does not add a class. At this moment: 1862 python files, 7445 logged thoughts.
