@@ -1,102 +1,6 @@
 {
   "history": [
     {
-      "at": "2026-12-01T18:05:21+00:00",
-      "kind": "note",
-      "path": "notes/reading.md",
-      "seq": 43702
-    },
-    {
-      "at": "2026-12-01T18:06:03+00:00",
-      "kind": "metrics",
-      "path": "docs/METRICS.md",
-      "seq": 43703
-    },
-    {
-      "at": "2026-12-01T18:06:22+00:00",
-      "kind": "snippet",
-      "path": "notes/history.md",
-      "seq": 43704
-    },
-    {
-      "at": "2026-12-01T18:07:06+00:00",
-      "kind": "thought",
-      "path": "data/strokes.jsonl",
-      "seq": 43705
-    },
-    {
-      "at": "2026-12-01T18:07:25+00:00",
-      "kind": "devlog",
-      "path": "docs/DEVLOG.md",
-      "seq": 43706
-    },
-    {
-      "at": "2026-12-01T19:01:19+00:00",
-      "kind": "garden",
-      "path": "docs/GARDEN.md",
-      "seq": 43707
-    },
-    {
-      "at": "2026-12-01T19:01:34+00:00",
-      "kind": "note",
-      "path": "notes/conventions.md",
-      "seq": 43708
-    },
-    {
-      "at": "2026-12-01T19:01:52+00:00",
-      "kind": "metrics",
-      "path": "docs/METRICS.md",
-      "seq": 43709
-    },
-    {
-      "at": "2026-12-01T19:02:08+00:00",
-      "kind": "snippet",
-      "path": "notes/history.md",
-      "seq": 43710
-    },
-    {
-      "at": "2026-12-01T19:02:48+00:00",
-      "kind": "thought",
-      "path": "data/strokes.jsonl",
-      "seq": 43711
-    },
-    {
-      "at": "2026-12-01T19:03:04+00:00",
-      "kind": "devlog",
-      "path": "docs/DEVLOG.md",
-      "seq": 43712
-    },
-    {
-      "at": "2026-12-01T19:03:48+00:00",
-      "kind": "garden",
-      "path": "docs/GARDEN.md",
-      "seq": 43713
-    },
-    {
-      "at": "2026-12-01T19:04:06+00:00",
-      "kind": "note",
-      "path": "notes/conventions.md",
-      "seq": 43714
-    },
-    {
-      "at": "2026-12-01T19:04:23+00:00",
-      "kind": "metrics",
-      "path": "docs/METRICS.md",
-      "seq": 43715
-    },
-    {
-      "at": "2026-12-01T19:05:04+00:00",
-      "kind": "snippet",
-      "path": "notes/history.md",
-      "seq": 43716
-    },
-    {
-      "at": "2026-12-01T19:05:19+00:00",
-      "kind": "thought",
-      "path": "data/strokes.jsonl",
-      "seq": 43717
-    },
-    {
       "at": "2026-12-01T19:05:39+00:00",
       "kind": "devlog",
       "path": "docs/DEVLOG.md",
@@ -2399,15 +2303,111 @@
       "kind": "thought",
       "path": "data/strokes.jsonl",
       "seq": 44101
+    },
+    {
+      "at": "2026-12-02T21:01:19+00:00",
+      "kind": "devlog",
+      "path": "docs/DEVLOG.md",
+      "seq": 44102
+    },
+    {
+      "at": "2026-12-02T21:01:33+00:00",
+      "kind": "garden",
+      "path": "docs/GARDEN.md",
+      "seq": 44103
+    },
+    {
+      "at": "2026-12-02T21:01:52+00:00",
+      "kind": "note",
+      "path": "notes/limits.md",
+      "seq": 44104
+    },
+    {
+      "at": "2026-12-02T21:02:07+00:00",
+      "kind": "metrics",
+      "path": "docs/METRICS.md",
+      "seq": 44105
+    },
+    {
+      "at": "2026-12-02T21:02:47+00:00",
+      "kind": "snippet",
+      "path": "notes/history.md",
+      "seq": 44106
+    },
+    {
+      "at": "2026-12-02T21:03:03+00:00",
+      "kind": "thought",
+      "path": "data/strokes.jsonl",
+      "seq": 44107
+    },
+    {
+      "at": "2026-12-02T21:03:48+00:00",
+      "kind": "devlog",
+      "path": "docs/DEVLOG.md",
+      "seq": 44108
+    },
+    {
+      "at": "2026-12-02T21:04:06+00:00",
+      "kind": "garden",
+      "path": "docs/GARDEN.md",
+      "seq": 44109
+    },
+    {
+      "at": "2026-12-02T21:04:23+00:00",
+      "kind": "note",
+      "path": "notes/reading.md",
+      "seq": 44110
+    },
+    {
+      "at": "2026-12-02T21:05:06+00:00",
+      "kind": "metrics",
+      "path": "docs/METRICS.md",
+      "seq": 44111
+    },
+    {
+      "at": "2026-12-02T21:05:21+00:00",
+      "kind": "snippet",
+      "path": "notes/history.md",
+      "seq": 44112
+    },
+    {
+      "at": "2026-12-02T21:05:40+00:00",
+      "kind": "thought",
+      "path": "data/strokes.jsonl",
+      "seq": 44113
+    },
+    {
+      "at": "2026-12-02T21:06:21+00:00",
+      "kind": "devlog",
+      "path": "docs/DEVLOG.md",
+      "seq": 44114
+    },
+    {
+      "at": "2026-12-02T21:06:40+00:00",
+      "kind": "garden",
+      "path": "docs/GARDEN.md",
+      "seq": 44115
+    },
+    {
+      "at": "2026-12-02T21:06:57+00:00",
+      "kind": "note",
+      "path": "notes/reading.md",
+      "seq": 44116
+    },
+    {
+      "at": "2026-12-02T21:07:36+00:00",
+      "kind": "metrics",
+      "path": "docs/METRICS.md",
+      "seq": 44117
     }
   ],
-  "seq": 44102,
+  "seq": 44118,
   "tally": {
-    "devlog": 7295,
-    "garden": 7295,
-    "metrics": 7295,
-    "note": 7295,
-    "snippet": 7295,
-    "thought": 7295
+    "devlog": 7298,
+    "garden": 7298,
+    "metrics": 7298,
+    "note": 7298,
+    "snippet": 7297,
+    "thought": 7297
   }
 }
