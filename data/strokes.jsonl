@@ -7434,3 +7434,5 @@
 {"seq": 7434, "at": "2026-12-02T06:07:37+00:00", "kind": "thought", "text": "an append-only log forces you to be wrong in public and then correct yourself in public -- measured now: 1862 python files, 7435 logged thoughts"}
 {"seq": 7435, "at": "2026-12-02T07:02:57+00:00", "kind": "thought", "text": "if a number in a diary is not measured, it is fiction -- measured now: 7434 strokes written so far into 2729 files"}
 {"seq": 7436, "at": "2026-12-02T07:06:04+00:00", "kind": "thought", "text": "ten minutes is long enough to be honest and short enough to be boring -- measured now: tree is 2729 files; 716452 lines is a lot for a toy"}
+{"seq": 7437, "at": "2026-12-02T08:03:21+00:00", "kind": "thought", "text": "a deterministic garden beats a random one: it records elapsed time -- measured now: 1862 python files, 7438 logged thoughts"}
+{"seq": 7438, "at": "2026-12-02T08:06:33+00:00", "kind": "thought", "text": "reproducibility is a courtesy to whoever debugs this at 2am, usually me -- measured now: commit 1449: the count of times this repo was pushed, not the work done"}
