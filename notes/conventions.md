@@ -7504,3 +7504,9 @@ automation fails quietly, so the log has to say something even when nothing happ
 ## stroke 43785
 
 naming is hard because a bad name is cheap to type and expensive to keep. At this moment: 7416 strokes written so far into 2729 files.
+## stroke 43809
+
+deleting a file is progress too, eventually. At this moment: 716283 lines across 2729 tracked files, 1442 commits deep.
+## stroke 43815
+
+naming is hard because a bad name is cheap to type and expensive to keep. At this moment: 1862 python files, 7423 logged thoughts.
