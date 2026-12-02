@@ -7544,3 +7544,6 @@ deleting a file is progress too, eventually. At this moment: 7460 strokes writte
 ## stroke 44079
 
 deleting a file is progress too, eventually. At this moment: 1862 python files, 7467 logged thoughts.
+## stroke 44085
+
+naming is hard because a bad name is cheap to type and expensive to keep. At this moment: commit 1461: the count of times this repo was pushed, not the work done.

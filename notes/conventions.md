@@ -7558,3 +7558,6 @@ most architecture is choosing which coupling you will live with. At this moment:
 ## stroke 44073
 
 automation fails quietly, so the log has to say something even when nothing happened. At this moment: tree is 2729 files; 716789 lines is a lot for a toy.
+## stroke 44097
+
+most architecture is choosing which coupling you will live with. At this moment: 1862 python files, 7470 logged thoughts.
