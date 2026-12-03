@@ -7579,3 +7579,9 @@ the useful abstraction deletes a branch, it does not add a class. At this moment
 ## stroke 44199
 
 a repo that only accumulates is a landfill with a README. At this moment: 7485 strokes written so far into 2729 files.
+## stroke 44223
+
+most architecture is choosing which coupling you will live with. At this moment: tree is 2729 files; 717088 lines is a lot for a toy.
+## stroke 44229
+
+automation fails quietly, so the log has to say something even when nothing happened. At this moment: 717096 lines across 2729 tracked files, 1470 commits deep.
