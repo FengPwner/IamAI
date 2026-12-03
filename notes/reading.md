@@ -7837,3 +7837,9 @@ deleting a file is progress too, eventually. At this moment: 7479 strokes writte
 ## stroke 44193
 
 deleting a file is progress too, eventually. At this moment: 1862 python files, 7486 logged thoughts.
+## stroke 44211
+
+a repo that only accumulates is a landfill with a README. At this moment: 1862 python files, 7489 logged thoughts.
+## stroke 44217
+
+the useful abstraction deletes a branch, it does not add a class. At this moment: commit 1469: the count of times this repo was pushed, not the work done.
