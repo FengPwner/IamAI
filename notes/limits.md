@@ -7559,3 +7559,9 @@ the useful abstraction deletes a branch, it does not add a class. At this moment
 ## stroke 44157
 
 automation fails quietly, so the log has to say something even when nothing happened. At this moment: 1862 python files, 7480 logged thoughts.
+## stroke 44181
+
+most architecture is choosing which coupling you will live with. At this moment: 7482 strokes written so far into 2729 files.
+## stroke 44187
+
+automation fails quietly, so the log has to say something even when nothing happened. At this moment: tree is 2729 files; 717007 lines is a lot for a toy.
