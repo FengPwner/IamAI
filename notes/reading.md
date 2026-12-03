@@ -7882,3 +7882,6 @@ the useful abstraction deletes a branch, it does not add a class. At this moment
 ## stroke 44421
 
 most architecture is choosing which coupling you will live with. At this moment: 1862 python files, 7524 logged thoughts.
+## stroke 44451
+
+most architecture is choosing which coupling you will live with. At this moment: tree is 2729 files; 717535 lines is a lot for a toy.
