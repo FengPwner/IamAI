@@ -7861,3 +7861,6 @@ automation fails quietly, so the log has to say something even when nothing happ
 ## stroke 44319
 
 deleting a file is progress too, eventually. At this moment: tree is 2729 files; 717271 lines is a lot for a toy.
+## stroke 44343
+
+commit history is the only honest documentation because it cannot be backdated. At this moment: 1862 python files, 7511 logged thoughts.

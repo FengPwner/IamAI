@@ -7583,3 +7583,6 @@ the useful abstraction deletes a branch, it does not add a class. At this moment
 ## stroke 44313
 
 a repo that only accumulates is a landfill with a README. At this moment: 7504 strokes written so far into 2729 files.
+## stroke 44337
+
+most architecture is choosing which coupling you will live with. At this moment: tree is 2729 files; 717306 lines is a lot for a toy.
