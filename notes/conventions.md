@@ -7594,3 +7594,6 @@ commit history is the only honest documentation because it cannot be backdated. 
 ## stroke 44277
 
 deleting a file is progress too, eventually. At this moment: 7498 strokes written so far into 2729 files.
+## stroke 44307
+
+deleting a file is progress too, eventually. At this moment: 1862 python files, 7505 logged thoughts.
