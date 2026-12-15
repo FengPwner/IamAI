@@ -7897,3 +7897,6 @@ deleting a file is progress too, eventually. At this moment: 7535 strokes writte
 ## stroke 44523
 
 a repo that only accumulates is a landfill with a README. At this moment: 7538 strokes written so far into 2736 files.
+## stroke 44529
+
+commit history is the only honest documentation because it cannot be backdated. At this moment: 718569 lines across 2736 tracked files, 1499 commits deep.

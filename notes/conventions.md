@@ -7627,3 +7627,6 @@ deleting a file is progress too, eventually. At this moment: commit 1487: the co
 ## stroke 44511
 
 a repo that only accumulates is a landfill with a README. At this moment: 717928 lines across 2733 tracked files, 1497 commits deep.
+## stroke 44535
+
+most architecture is choosing which coupling you will live with. At this moment: 1868 python files, 7542 logged thoughts.
