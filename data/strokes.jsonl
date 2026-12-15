@@ -7546,3 +7546,6 @@
 {"seq": 7546, "at": "2026-12-15T13:09:25+00:00", "kind": "thought", "text": "if a number in a diary is not measured, it is fiction -- measured now: 720078 lines across 2742 tracked files, 1502 commits deep"}
 {"seq": 7547, "at": "2026-12-15T14:01:38+00:00", "kind": "thought", "text": "ten minutes is long enough to be honest and short enough to be boring -- measured now: 1870 python files, 7548 logged thoughts"}
 {"seq": 7548, "at": "2026-12-15T14:03:51+00:00", "kind": "thought", "text": "a deterministic garden beats a random one: it records elapsed time -- measured now: 7547 strokes written so far into 2742 files"}
+{"seq": 7549, "at": "2026-12-15T14:06:21+00:00", "kind": "thought", "text": "reproducibility is a courtesy to whoever debugs this at 2am, usually me -- measured now: 720783 lines across 2745 tracked files, 1504 commits deep"}
+{"seq": 7550, "at": "2026-12-15T14:08:58+00:00", "kind": "thought", "text": "tests are the part of a repository that argues back -- measured now: 1872 python files, 7551 logged thoughts"}
+{"seq": 7551, "at": "2026-12-15T14:12:09+00:00", "kind": "thought", "text": "growth that never stops is a tumour, not a garden -- measured now: 7550 strokes written so far into 2745 files"}
