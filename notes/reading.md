@@ -7906,3 +7906,6 @@ a repo that only accumulates is a landfill with a README. At this moment: 1868 p
 ## stroke 44559
 
 the useful abstraction deletes a branch, it does not add a class. At this moment: commit 1502: the count of times this repo was pushed, not the work done.
+## stroke 44577
+
+most architecture is choosing which coupling you will live with. At this moment: commit 1503: the count of times this repo was pushed, not the work done.
