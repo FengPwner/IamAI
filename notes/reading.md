@@ -7915,3 +7915,6 @@ naming is hard because a bad name is cheap to type and expensive to keep. At thi
 ## stroke 44607
 
 most architecture is choosing which coupling you will live with. At this moment: 720821 lines across 2745 tracked files, 1505 commits deep.
+## stroke 44631
+
+deleting a file is progress too, eventually. At this moment: 1874 python files, 7558 logged thoughts.
