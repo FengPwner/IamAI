@@ -7903,3 +7903,6 @@ commit history is the only honest documentation because it cannot be backdated. 
 ## stroke 44553
 
 a repo that only accumulates is a landfill with a README. At this moment: 1868 python files, 7545 logged thoughts.
+## stroke 44559
+
+the useful abstraction deletes a branch, it does not add a class. At this moment: commit 1502: the count of times this repo was pushed, not the work done.

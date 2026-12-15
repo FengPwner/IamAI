@@ -7630,3 +7630,6 @@ a repo that only accumulates is a landfill with a README. At this moment: 717928
 ## stroke 44535
 
 most architecture is choosing which coupling you will live with. At this moment: 1868 python files, 7542 logged thoughts.
+## stroke 44565
+
+most architecture is choosing which coupling you will live with. At this moment: tree is 2742 files; 720073 lines is a lot for a toy.
