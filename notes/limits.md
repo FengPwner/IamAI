@@ -7607,3 +7607,6 @@ the useful abstraction deletes a branch, it does not add a class. At this moment
 ## stroke 44469
 
 a repo that only accumulates is a landfill with a README. At this moment: tree is 2729 files; 717570 lines is a lot for a toy.
+## stroke 44487
+
+naming is hard because a bad name is cheap to type and expensive to keep. At this moment: tree is 2729 files; 717620 lines is a lot for a toy.
