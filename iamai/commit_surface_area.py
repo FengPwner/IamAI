@@ -1,390 +1,391 @@
 #!/usr/bin/env python3
-"""commit_surface_area — measure how broadly each commit touches the repo.
+"""commit_surface_area — measure how many subsystems each commit touches.
 
-A healthy autonomous writer does not just append to the same log file.
-It creates new notes, writes new tools, updates documentation, and
-occasionally restructures directories.  When every commit looks the
-same — ``data/strokes.jsonl``, ``data/writer_state.qwen.json``,
-``docs/DEVLOG.md``, ``docs/GARDEN.md``, ``docs/METRICS.md`` — the
-writer has settled into a comfort zone: the stroke count grows but the
-intellectual surface area shrinks.
+A self-writing repository produces commits that range from laser-focused
+(touching one file in one subsystem) to sprawling (modifying files across
+iamai/, tests/, notes/, docs/, tools/, and data/ in a single commit).
 
-This module scores each commit on several dimensions:
+The surface area metric answers: **how cross-cutting is this commit?**
 
-====================  =====================================================
-metric                meaning
-====================  =====================================================
-file_count            total files touched
-dir_count             distinct top-level directories touched
-creation_ratio        new files / total files (creation vs modification)
-maintenance_ratio     routine-append files / total files
-creative_ratio        notes + docs + new tools / total files
-depth_score           how deep into the tree the commit reaches (0-1)
-surface_area          composite score 0-1 combining all signals
-classification        narrow | moderate | broad | exploratory
-====================  =====================================================
+Subsystem Taxonomy
+------------------
 
-Classification thresholds
--------------------------
+Files are classified into subsystems by their top-level directory:
 
-==================  ========  ============================================
-classification      range     interpretation
-==================  ========  ============================================
-narrow              0.0–0.2   routine append only — log + state + docs
-moderate            0.2–0.5   some variation — touches a few directories
-broad               0.5–0.8   active creation — new files across areas
-exploratory         0.8–1.0   restructuring or new module + tests + notes
-==================  ========  ============================================
+===============  ============================================================
+subsystem        paths
+===============  ============================================================
+``iamai``        iamai/ — core modules
+``tests``        tests/ — test files
+``notes``        notes/ — caretaker visits, reflections, conventions
+``docs``         docs/ — DEVLOG, GARDEN, METRICS
+``tools``        tools/ — operational scripts
+``data``         data/ — strokes JSONL, writer state
+``root``         top-level files (README, configs, etc.)
+===============  ============================================================
 
-Usage::
+Scoring
+-------
 
-    from iamai.commit_surface_area import analyse_commits
+For each commit, the surface area is::
 
-    results = analyse_commits(count=10)
-    for r in results:
-        print(f"{r['hash'][:8]}  {r['classification']:12s}  "
-              f"surface={r['surface_area']:.2f}  files={r['file_count']}")
+    surface_area = len(subsystems_touched)
 
-CLI::
+And the normalised breadth::
 
-    python3 -m iamai.commit_surface_area              # last 10 commits
-    python3 -m iamai.commit_surface_area --count 20   # last 20
-    python3 -m iamai.commit_surface_area --json       # machine-readable
+    breadth = surface_area / total_subsystems   # 0.0 – 1.0
 
-Exit codes:
-    0  all recent commits are moderate or broader
-    1  at least one narrow commit in the window
-    2  more than half the commits are narrow (comfort zone)
+Commits are classified:
+
+===============  ========  ==================================================
+label            breadth   meaning
+===============  ========  ==================================================
+``pinpoint``     0.0–0.15  single subsystem, one or two files
+``focused``      0.15–0.3  one subsystem, multiple files
+``spanning``     0.3–0.5   two to three subsystems
+``cross_cutting`` 0.5–0.7  four or more subsystems
+``sprawling``    0.7–1.0   touches nearly everything; high risk
+===============  ========  ==================================================
+
+Aggregate Health
+----------------
+
+Over a window of N commits, the average breadth reveals the repo's
+operating mode:
+
+- **< 0.2**: siloed — work stays in one area, may lack integration
+- **0.2 – 0.4**: balanced — most commits are focused with occasional spans
+- **0.4 – 0.6**: integrated — healthy cross-pollination
+- **> 0.6**: entangled — commits are too broad, risk of cascading breakage
+
+Orthogonality
+-------------
+
+This metric is orthogonal to:
+
+- **commit_novelty_index** — measures *what kind* of change (growth vs
+  maintenance), not *how wide* the change spreads.
+- **commit_churn_index** — measures line additions/deletions, not
+  subsystem diversity.
+- **commit_breadth** — counts files touched; surface area counts
+  *categories* of files touched.
 """
 
 from __future__ import annotations
 
-import argparse
 import json
 import subprocess
-import sys
-from dataclasses import asdict, dataclass, field
 from pathlib import Path
+from typing import Any
 
 
-REPO = Path(__file__).resolve().parent.parent
-
-# ── File categories ──────────────────────────────────────────────────
-
-# Files that the batch committer touches every cycle regardless of
-# creativity.  A commit that ONLY modifies these is pure maintenance.
-MAINTENANCE_PATTERNS = frozenset({
-    "data/strokes.jsonl",
-    "data/writer_state.qwen.json",
-    "data/writer_state.guoban.json",
-    "data/writer_state.kimi.json",
-    "data/writer_state.doubao.json",
-    "docs/DEVLOG.md",
-    "docs/GARDEN.md",
-    "docs/METRICS.md",
-})
-
-# Directories that signal creative work when touched.
-CREATIVE_PREFIXES = (
-    "notes/",
-    "docs/",
-    "iamai/",
-    "tests/",
-    "tools/",
-)
+# Canonical subsystem taxonomy
+SUBSYSTEMS = {
+    "iamai": "iamai/",
+    "tests": "tests/",
+    "notes": "notes/",
+    "docs": "docs/",
+    "tools": "tools/",
+    "data": "data/",
+}
+TOTAL_SUBSYSTEMS = len(SUBSYSTEMS) + 1  # +1 for "root"
 
 
-def _is_maintenance(path: str) -> bool:
-    """Return True if the file is a routine-append target."""
-    return path in MAINTENANCE_PATTERNS
+def classify_file(path: str) -> str:
+    """Classify a file path into a subsystem.
 
+    Parameters
+    ----------
+    path : str
+        File path relative to repo root.
 
-def _is_creative(path: str) -> bool:
-    """Return True if the file lives in a creative directory."""
-    return any(path.startswith(p) for p in CREATIVE_PREFIXES)
-
-
-def _top_dir(path: str) -> str:
-    """Extract the top-level directory from a file path."""
-    parts = path.split("/")
-    return parts[0] if len(parts) > 1 else "."
-
-
-def _depth(path: str) -> int:
-    """Count directory depth (number of '/' separators)."""
-    return path.count("/")
-
-
-# ── Core analysis ────────────────────────────────────────────────────
-
-
-@dataclass(frozen=True)
-class CommitSurface:
-    """Surface-area analysis of a single commit."""
-
-    hash: str
-    message: str
-    file_count: int
-    dir_count: int
-    files: list[str]
-    new_files: list[str]
-    modified_files: list[str]
-    creation_ratio: float
-    maintenance_ratio: float
-    creative_ratio: float
-    depth_score: float
-    surface_area: float
-    classification: str
-
-    def summary(self) -> str:
-        return (
-            f"{self.hash[:8]}  "
-            f"{self.classification:12s}  "
-            f"surface={self.surface_area:.2f}  "
-            f"files={self.file_count}  "
-            f"dirs={self.dir_count}  "
-            f"new={len(self.new_files)}  "
-            f"maint={self.maintenance_ratio:.0%}"
-        )
-
-
-def _classify(score: float) -> str:
-    """Map composite surface-area score to a classification label."""
-    if score < 0.2:
-        return "narrow"
-    if score < 0.5:
-        return "moderate"
-    if score < 0.8:
-        return "broad"
-    return "exploratory"
-
-
-def _compute_depth_score(files: list[str]) -> float:
-    """Score how deep into the tree the commit reaches (0-1).
-
-    A commit that only touches top-level files scores 0.
-    A commit that reaches 3+ levels deep scores close to 1.
+    Returns
+    -------
+    str
+        Subsystem name: one of the SUBSYSTEMS keys, or ``"root"``.
     """
-    if not files:
-        return 0.0
-    depths = [_depth(f) for f in files]
-    max_d = max(depths)
-    avg_d = sum(depths) / len(depths)
-    # normalise: depth 3+ → ~1.0, depth 1 → ~0.3
-    return min(1.0, (max_d * 0.6 + avg_d * 0.4) / 3.0)
+    for name, prefix in SUBSYSTEMS.items():
+        if path.startswith(prefix):
+            return name
+    return "root"
 
 
-def analyse_commit(commit_hash: str) -> CommitSurface:
-    """Analyse a single commit's surface area.
+def classify_subsystems(files: list[str]) -> set[str]:
+    """Return the set of subsystems touched by a list of files.
 
-    Uses ``git diff-tree`` to get the list of files and their status
-    (added, modified, deleted).
+    Parameters
+    ----------
+    files : list[str]
+        File paths relative to repo root.
+
+    Returns
+    -------
+    set[str]
+        Subsystem names.
     """
-    # Get commit message (first line)
-    msg_out = subprocess.run(
-        ["git", "log", "-1", "--format=%s", commit_hash],
-        capture_output=True, text=True, cwd=str(REPO),
-    )
-    message = msg_out.stdout.strip()
-
-    # Get file list with status: A=added, M=modified, D=deleted, R=renamed
-    diff_out = subprocess.run(
-        ["git", "diff-tree", "--no-commit-id", "-r", "--name-status",
-         commit_hash],
-        capture_output=True, text=True, cwd=str(REPO),
-    )
-
-    new_files: list[str] = []
-    modified_files: list[str] = []
-    all_files: list[str] = []
-
-    for line in diff_out.stdout.strip().splitlines():
-        if not line.strip():
-            continue
-        parts = line.split("\t")
-        if len(parts) < 2:
-            continue
-        status = parts[0][0]  # first char: A, M, D, R
-        path = parts[-1]      # last field (handles renames)
-        all_files.append(path)
-        if status == "A":
-            new_files.append(path)
-        elif status in ("M", "D", "R"):
-            modified_files.append(path)
-
-    file_count = len(all_files)
-    dirs = {_top_dir(f) for f in all_files}
-    dir_count = len(dirs)
-
-    # Ratios
-    creation_ratio = len(new_files) / file_count if file_count else 0.0
-
-    maint_count = sum(1 for f in all_files if _is_maintenance(f))
-    maintenance_ratio = maint_count / file_count if file_count else 0.0
-
-    creative_count = sum(1 for f in all_files if _is_creative(f) and not _is_maintenance(f))
-    creative_ratio = creative_count / file_count if file_count else 0.0
-
-    depth_score = _compute_depth_score(all_files)
-
-    # Composite surface area score
-    # Weighted combination:
-    #   - directory spread (30%)
-    #   - creation ratio (25%)
-    #   - creative ratio (25%)
-    #   - inverse maintenance (20%)
-    dir_spread = min(1.0, dir_count / 6.0)  # 6+ dirs → 1.0
-    inv_maintenance = 1.0 - maintenance_ratio
-
-    surface_area = (
-        dir_spread * 0.30
-        + creation_ratio * 0.25
-        + creative_ratio * 0.25
-        + inv_maintenance * 0.20
-    )
-    surface_area = round(min(1.0, max(0.0, surface_area)), 4)
-
-    classification = _classify(surface_area)
-
-    return CommitSurface(
-        hash=commit_hash,
-        message=message,
-        file_count=file_count,
-        dir_count=dir_count,
-        files=all_files,
-        new_files=new_files,
-        modified_files=modified_files,
-        creation_ratio=round(creation_ratio, 4),
-        maintenance_ratio=round(maintenance_ratio, 4),
-        creative_ratio=round(creative_ratio, 4),
-        depth_score=round(depth_score, 4),
-        surface_area=surface_area,
-        classification=classification,
-    )
+    return {classify_file(f) for f in files}
 
 
-def analyse_commits(count: int = 10) -> list[CommitSurface]:
-    """Analyse the last *count* commits, newest first."""
-    log_out = subprocess.run(
-        ["git", "log", f"-{count}", "--format=%H"],
-        capture_output=True, text=True, cwd=str(REPO),
-    )
-    hashes = [h.strip() for h in log_out.stdout.strip().splitlines() if h.strip()]
-    return [analyse_commit(h) for h in hashes]
+def compute_surface_area(files: list[str]) -> dict[str, Any]:
+    """Compute surface area metrics for a single commit.
 
+    Parameters
+    ----------
+    files : list[str]
+        File paths touched by the commit.
 
-# ── Aggregate report ─────────────────────────────────────────────────
+    Returns
+    -------
+    dict
+        Keys:
 
-
-def surface_report(commits: list[CommitSurface]) -> dict:
-    """Produce an aggregate report over a list of commit analyses.
-
-    Returns a dict with:
-    - total_commits
-    - classification_counts: {narrow: N, moderate: N, ...}
-    - narrow_ratio: fraction of commits classified as narrow
-    - avg_surface_area: mean composite score
-    - trend: "shrinking" | "stable" | "growing" (comparing first vs last half)
-    - diagnosis: human-readable summary
+        - ``file_count`` — total files touched
+        - ``subsystems`` — sorted list of subsystem names
+        - ``subsystem_count`` — number of distinct subsystems
+        - ``breadth`` — normalised breadth (0.0 – 1.0)
+        - ``label`` — human-readable classification
+        - ``breakdown`` — dict mapping subsystem → file count
     """
-    if not commits:
-        return {"total_commits": 0, "diagnosis": "no commits to analyse"}
+    subsystems = classify_subsystems(files)
+    breakdown: dict[str, int] = {}
+    for f in files:
+        s = classify_file(f)
+        breakdown[s] = breakdown.get(s, 0) + 1
 
-    counts = {"narrow": 0, "moderate": 0, "broad": 0, "exploratory": 0}
-    for c in commits:
-        counts[c.classification] = counts.get(c.classification, 0) + 1
-
-    narrow_ratio = counts["narrow"] / len(commits)
-    avg_surface = sum(c.surface_area for c in commits) / len(commits)
-
-    # Trend: compare first half (older) vs second half (newer)
-    mid = len(commits) // 2
-    if mid >= 2:
-        older = commits[mid:]   # git log returns newest first
-        newer = commits[:mid]
-        older_avg = sum(c.surface_area for c in older) / len(older)
-        newer_avg = sum(c.surface_area for c in newer) / len(newer)
-        delta = newer_avg - older_avg
-        if delta > 0.05:
-            trend = "growing"
-        elif delta < -0.05:
-            trend = "shrinking"
-        else:
-            trend = "stable"
-    else:
-        older_avg = newer_avg = avg_surface
-        trend = "insufficient data"
-
-    # Diagnosis
-    if narrow_ratio > 0.5:
-        diagnosis = (
-            f"comfort zone: {narrow_ratio:.0%} of recent commits are narrow. "
-            f"the writer is appending to the same files without exploring."
-        )
-    elif narrow_ratio > 0.3:
-        diagnosis = (
-            f"mixed: {narrow_ratio:.0%} narrow commits. "
-            f"some creative work but routine append still dominates."
-        )
-    else:
-        diagnosis = (
-            f"healthy exploration: only {narrow_ratio:.0%} narrow commits. "
-            f"the writer is creating new content across the repo."
-        )
+    breadth = len(subsystems) / TOTAL_SUBSYSTEMS if files else 0.0
 
     return {
-        "total_commits": len(commits),
-        "classification_counts": counts,
-        "narrow_ratio": round(narrow_ratio, 4),
-        "avg_surface_area": round(avg_surface, 4),
-        "older_avg": round(older_avg, 4),
-        "newer_avg": round(newer_avg, 4),
-        "trend": trend,
-        "diagnosis": diagnosis,
+        "file_count": len(files),
+        "subsystems": sorted(subsystems),
+        "subsystem_count": len(subsystems),
+        "breadth": round(breadth, 4),
+        "label": _classify_breadth(breadth),
+        "breakdown": breakdown,
     }
 
 
-# ── CLI ──────────────────────────────────────────────────────────────
+def _classify_breadth(breadth: float) -> str:
+    """Map a breadth value to a human-readable label.
+
+    Parameters
+    ----------
+    breadth : float
+        Normalised breadth in [0.0, 1.0].
+
+    Returns
+    -------
+    str
+        One of: pinpoint, focused, spanning, cross_cutting, sprawling.
+    """
+    if breadth <= 0.15:
+        return "pinpoint"
+    if breadth <= 0.3:
+        return "focused"
+    if breadth <= 0.5:
+        return "spanning"
+    if breadth <= 0.7:
+        return "cross_cutting"
+    return "sprawling"
 
 
-def main(argv: list[str] | None = None) -> int:
-    p = argparse.ArgumentParser(
-        description="Measure commit surface area — how broadly does "
-                    "each commit touch the repo?",
-    )
-    p.add_argument("--count", type=int, default=10,
-                   help="number of recent commits to analyse (default 10)")
-    p.add_argument("--json", action="store_true",
-                   help="output machine-readable JSON")
-    args = p.parse_args(argv)
+def aggregate_breadth(results: list[dict[str, Any]]) -> dict[str, Any]:
+    """Compute aggregate breadth health over multiple commits.
 
-    commits = analyse_commits(args.count)
+    Parameters
+    ----------
+    results : list[dict]
+        List of per-commit surface area results from ``compute_surface_area``.
 
-    if args.json:
-        out = {
-            "commits": [asdict(c) for c in commits],
-            "report": surface_report(commits),
+    Returns
+    -------
+    dict
+        Keys:
+
+        - ``commit_count`` — number of commits analysed
+        - ``avg_breadth`` — mean breadth across all commits
+        - ``health`` — siloed / balanced / integrated / entangled
+        - ``label_distribution`` — count of each label
+        - ``max_breadth`` — widest single commit
+        - ``min_breadth`` — narrowest single commit
+    """
+    if not results:
+        return {
+            "commit_count": 0,
+            "avg_breadth": 0.0,
+            "health": "empty",
+            "label_distribution": {},
+            "max_breadth": 0.0,
+            "min_breadth": 0.0,
         }
-        print(json.dumps(out, indent=2, default=str))
-    else:
-        for c in commits:
-            print(c.summary())
-        print()
-        report = surface_report(commits)
-        print(f"narrow ratio:    {report['narrow_ratio']:.0%}")
-        print(f"avg surface:     {report['avg_surface_area']:.3f}")
-        print(f"trend:           {report['trend']}")
-        print(f"diagnosis:       {report['diagnosis']}")
 
-    # Exit code logic
-    report = surface_report(commits)
-    narrow = report.get("narrow_ratio", 0)
-    if narrow > 0.5:
-        return 2  # comfort zone
-    if any(c.classification == "narrow" for c in commits):
-        return 1  # at least one narrow
-    return 0
+    breadths = [r["breadth"] for r in results]
+    avg = sum(breadths) / len(breadths)
+
+    label_dist: dict[str, int] = {}
+    for r in results:
+        lbl = r["label"]
+        label_dist[lbl] = label_dist.get(lbl, 0) + 1
+
+    return {
+        "commit_count": len(results),
+        "avg_breadth": round(avg, 4),
+        "health": _classify_health(avg),
+        "label_distribution": label_dist,
+        "max_breadth": max(breadths),
+        "min_breadth": min(breadths),
+    }
+
+
+def _classify_health(avg_breadth: float) -> str:
+    """Classify aggregate repo health from average breadth.
+
+    Parameters
+    ----------
+    avg_breadth : float
+        Mean breadth across a window of commits.
+
+    Returns
+    -------
+    str
+        One of: siloed, balanced, integrated, entangled.
+    """
+    if avg_breadth < 0.2:
+        return "siloed"
+    if avg_breadth < 0.4:
+        return "balanced"
+    if avg_breadth < 0.6:
+        return "integrated"
+    return "entangled"
+
+
+def surface_area_from_git(
+    repo_path: str = ".",
+    count: int = 20,
+) -> list[dict[str, Any]]:
+    """Read recent commits from git and compute surface area for each.
+
+    Parameters
+    ----------
+    repo_path : str
+        Path to the git repository.
+    count : int
+        Number of recent commits to analyse.
+
+    Returns
+    -------
+    list[dict]
+        Per-commit surface area results, newest first.
+    """
+    repo = Path(repo_path)
+    try:
+        log_out = subprocess.run(
+            ["git", "log", f"--max-count={count}", "--format=%H"],
+            capture_output=True,
+            text=True,
+            cwd=repo,
+            check=True,
+        )
+    except (subprocess.CalledProcessError, FileNotFoundError):
+        return []
+
+    commits = [h for h in log_out.stdout.strip().splitlines() if h]
+    results: list[dict[str, Any]] = []
+
+    for sha in commits:
+        try:
+            diff_out = subprocess.run(
+                ["git", "diff-tree", "--no-commit-id", "--root", "-r", "--name-only", sha],
+                capture_output=True,
+                text=True,
+                cwd=repo,
+                check=True,
+            )
+            files = [f for f in diff_out.stdout.strip().splitlines() if f]
+        except subprocess.CalledProcessError:
+            files = []
+
+        result = compute_surface_area(files)
+        result["commit"] = sha[:12]
+        results.append(result)
+
+    return results
+
+
+def surface_area_report(
+    repo_path: str = ".",
+    count: int = 20,
+) -> str:
+    """Generate a human-readable surface area report.
+
+    Parameters
+    ----------
+    repo_path : str
+        Path to the git repository.
+    count : int
+        Number of recent commits to analyse.
+
+    Returns
+    -------
+    str
+        Multi-line report string.
+    """
+    results = surface_area_from_git(repo_path, count)
+    if not results:
+        return "No commits found or git unavailable."
+
+    agg = aggregate_breadth(results)
+    lines = [
+        f"Commit Surface Area Report ({agg['commit_count']} commits)",
+        "=" * 50,
+        f"Average breadth: {agg['avg_breadth']:.3f}",
+        f"Repo health:       {agg['health']}",
+        f"Widest commit:     {agg['max_breadth']:.3f}",
+        f"Narrowest commit:  {agg['min_breadth']:.3f}",
+        "",
+        "Label distribution:",
+    ]
+    for label, cnt in sorted(agg["label_distribution"].items()):
+        lines.append(f"  {label:16s} {cnt}")
+
+    lines.append("")
+    lines.append("Recent commits:")
+    for r in results[:10]:
+        sha = r.get("commit", "?")
+        lines.append(
+            f"  {sha}  breadth={r['breadth']:.3f}  "
+            f"label={r['label']}  files={r['file_count']}"
+        )
+
+    return "\n".join(lines)
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    import argparse
+
+    parser = argparse.ArgumentParser(
+        description="Measure commit surface area (subsystem breadth)."
+    )
+    parser.add_argument(
+        "--repo",
+        default=".",
+        help="Path to git repository (default: current directory).",
+    )
+    parser.add_argument(
+        "--count",
+        type=int,
+        default=20,
+        help="Number of recent commits to analyse (default: 20).",
+    )
+    parser.add_argument(
+        "--json",
+        action="store_true",
+        help="Output raw JSON instead of human-readable report.",
+    )
+    args = parser.parse_args()
+
+    results = surface_area_from_git(args.repo, args.count)
+    if args.json:
+        agg = aggregate_breadth(results)
+        print(json.dumps({"commits": results, "aggregate": agg}, indent=2))
+    else:
+        print(surface_area_report(args.repo, args.count))
