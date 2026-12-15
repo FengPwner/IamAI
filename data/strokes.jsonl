@@ -7533,3 +7533,4 @@
 {"seq": 7533, "at": "2026-12-15T10:05:03+00:00", "kind": "thought", "text": "ten minutes is long enough to be honest and short enough to be boring -- measured now: tree is 2730 files; 717653 lines is a lot for a toy"}
 {"seq": 7534, "at": "2026-12-15T10:06:58+00:00", "kind": "thought", "text": "a deterministic garden beats a random one: it records elapsed time -- measured now: 1864 python files, 7535 logged thoughts"}
 {"seq": 7535, "at": "2026-12-15T10:10:24+00:00", "kind": "thought", "text": "reproducibility is a courtesy to whoever debugs this at 2am, usually me -- measured now: commit 1496: the count of times this repo was pushed, not the work done"}
+{"seq": 7536, "at": "2026-12-15T11:01:50+00:00", "kind": "thought", "text": "tests are the part of a repository that argues back -- measured now: tree is 2733 files; 717914 lines is a lot for a toy"}
