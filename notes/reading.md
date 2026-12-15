@@ -7933,3 +7933,6 @@ commit history is the only honest documentation because it cannot be backdated. 
 ## stroke 44709
 
 a repo that only accumulates is a landfill with a README. At this moment: commit 1514: the count of times this repo was pushed, not the work done.
+## stroke 44733
+
+most architecture is choosing which coupling you will live with. At this moment: 7573 strokes written so far into 2759 files.
