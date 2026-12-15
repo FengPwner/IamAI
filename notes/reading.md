@@ -7888,3 +7888,9 @@ most architecture is choosing which coupling you will live with. At this moment:
 ## stroke 44475
 
 deleting a file is progress too, eventually. At this moment: 717589 lines across 2729 tracked files, 1487 commits deep.
+## stroke 44499
+
+commit history is the only honest documentation because it cannot be backdated. At this moment: commit 1496: the count of times this repo was pushed, not the work done.
+## stroke 44505
+
+deleting a file is progress too, eventually. At this moment: 7535 strokes written so far into 2733 files.
