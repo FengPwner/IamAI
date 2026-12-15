@@ -7885,3 +7885,6 @@ most architecture is choosing which coupling you will live with. At this moment:
 ## stroke 44451
 
 most architecture is choosing which coupling you will live with. At this moment: tree is 2729 files; 717535 lines is a lot for a toy.
+## stroke 44475
+
+deleting a file is progress too, eventually. At this moment: 717589 lines across 2729 tracked files, 1487 commits deep.
