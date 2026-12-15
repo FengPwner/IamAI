@@ -1,361 +1,337 @@
-"""Tests for iamai.stroke_half_life — topic recurrence interval tracker."""
+#!/usr/bin/env python3
+"""Tests for stroke_half_life.py — concept decay measurement."""
+
+import sys
+from pathlib import Path
 
 import pytest
 
-from iamai.stroke_half_life import (
-    TopicHalfLife,
-    classify_topic,
-    trend_from_gaps,
-)
+REPO = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(REPO / "iamai"))
+
+import stroke_half_life as shl
 
 
 # ---------------------------------------------------------------------------
-# TopicHalfLife construction
+# helpers
 # ---------------------------------------------------------------------------
 
-
-class TestTopicHalfLifeInit:
-    def test_defaults(self):
-        thl = TopicHalfLife()
-        assert thl.hot_threshold == 120.0
-        assert thl.cold_threshold == 1800.0
-        assert thl.window_s == 3600.0
-
-    def test_custom_thresholds(self):
-        thl = TopicHalfLife(hot_threshold=60, cold_threshold=600, window_s=7200)
-        assert thl.hot_threshold == 60
-        assert thl.cold_threshold == 600
-        assert thl.window_s == 7200
+def _s(sid=0, text="some stroke text"):
+    """Shorthand factory for StrokeSample."""
+    return shl.StrokeSample(sid=sid, text=text)
 
 
 # ---------------------------------------------------------------------------
-# observe / observe_many
+# classify_half_life
 # ---------------------------------------------------------------------------
 
+class TestClassifyHalfLife:
+    def test_persistent_at_boundary(self):
+        assert shl.classify_half_life(8.0) == "persistent"
 
-class TestObserve:
-    def test_single_observe(self):
-        thl = TopicHalfLife()
-        thl.observe("thought", 1000)
-        assert thl.count("thought") == 1
+    def test_persistent_high(self):
+        assert shl.classify_half_life(15.0) == "persistent"
 
-    def test_multiple_observe(self):
-        thl = TopicHalfLife()
-        thl.observe("thought", 1000)
-        thl.observe("thought", 1060)
-        thl.observe("thought", 1120)
-        assert thl.count("thought") == 3
+    def test_resonant_lower(self):
+        assert shl.classify_half_life(5.0) == "resonant"
 
-    def test_observe_many(self):
-        thl = TopicHalfLife()
-        events = [
-            ("thought", 1000),
-            ("devlog", 1030),
-            ("thought", 1060),
-            ("garden", 1090),
-        ]
-        thl.observe_many(events)
-        assert thl.count("thought") == 2
-        assert thl.count("devlog") == 1
-        assert thl.count("garden") == 1
+    def test_resonant_upper(self):
+        assert shl.classify_half_life(7.9) == "resonant"
 
-    def test_unknown_topic_count_zero(self):
-        thl = TopicHalfLife()
-        assert thl.count("nonexistent") == 0
+    def test_transient_lower(self):
+        assert shl.classify_half_life(3.0) == "transient"
+
+    def test_transient_upper(self):
+        assert shl.classify_half_life(4.9) == "transient"
+
+    def test_ephemeral_at_zero(self):
+        assert shl.classify_half_life(0.0) == "ephemeral"
+
+    def test_ephemeral_low(self):
+        assert shl.classify_half_life(2.9) == "ephemeral"
 
 
 # ---------------------------------------------------------------------------
-# topics property
+# _meaningful_tokens
 # ---------------------------------------------------------------------------
 
+class TestMeaningfulTokens:
+    def test_basic_extraction(self):
+        tokens = shl._meaningful_tokens("restart cost is invisible")
+        assert "restart" in tokens
+        assert "cost" in tokens
+        assert "invisible" in tokens
 
-class TestTopics:
-    def test_empty(self):
-        thl = TopicHalfLife()
-        assert thl.topics == []
+    def test_stop_words_removed(self):
+        tokens = shl._meaningful_tokens("the cost of restarting")
+        assert "the" not in tokens
+        assert "of" not in tokens
+        assert "cost" in tokens
+        assert "restarting" in tokens
 
-    def test_sorted_by_last_seen(self):
-        thl = TopicHalfLife()
-        thl.observe("old_topic", 100)
-        thl.observe("new_topic", 200)
-        thl.observe("mid_topic", 150)
-        assert thl.topics == ["new_topic", "mid_topic", "old_topic"]
+    def test_empty_text(self):
+        assert shl._meaningful_tokens("") == set()
 
-
-# ---------------------------------------------------------------------------
-# gap
-# ---------------------------------------------------------------------------
-
-
-class TestGap:
-    def test_no_occurrences(self):
-        thl = TopicHalfLife()
-        assert thl.gap("missing") is None
-
-    def test_single_occurrence(self):
-        thl = TopicHalfLife()
-        thl.observe("thought", 1000)
-        assert thl.gap("thought") is None
-
-    def test_two_occurrences(self):
-        thl = TopicHalfLife()
-        thl.observe("thought", 1000)
-        thl.observe("thought", 1060)
-        assert thl.gap("thought") == 60.0
-
-    def test_three_occurrences_avg(self):
-        thl = TopicHalfLife()
-        thl.observe("thought", 1000)
-        thl.observe("thought", 1060)
-        thl.observe("thought", 1180)
-        # gaps: 60, 120 → avg 90
-        assert thl.gap("thought") == 90.0
-
-    def test_unsorted_timestamps_still_correct(self):
-        """Timestamps arriving out of order should still produce correct gaps."""
-        thl = TopicHalfLife()
-        thl.observe("thought", 1060)
-        thl.observe("thought", 1000)
-        thl.observe("thought", 1180)
-        # sorted: 1000, 1060, 1180 → gaps: 60, 120 → avg 90
-        assert thl.gap("thought") == 90.0
+    def test_all_stop_words(self):
+        assert shl._meaningful_tokens("a an the and or but") == set()
 
 
 # ---------------------------------------------------------------------------
-# classify
+# _token_survival_at
 # ---------------------------------------------------------------------------
 
+class TestTokenSurvivalAt:
+    def test_single_stroke(self):
+        """Cannot measure survival with one stroke."""
+        assert shl._token_survival_at([_s(text="hello world")], 1) == 0.0
 
-class TestClassify:
-    def test_dormant_no_data(self):
-        thl = TopicHalfLife()
-        assert thl.classify("missing") == "dormant"
-
-    def test_dormant_single(self):
-        thl = TopicHalfLife()
-        thl.observe("thought", 1000)
-        assert thl.classify("thought") == "dormant"
-
-    def test_hot(self):
-        thl = TopicHalfLife()
-        thl.observe("thought", 1000)
-        thl.observe("thought", 1030)  # gap 30s < 120s threshold
-        assert thl.classify("thought") == "hot"
-
-    def test_warm(self):
-        thl = TopicHalfLife()
-        thl.observe("thought", 1000)
-        thl.observe("thought", 1500)  # gap 500s, between 120 and 1800
-        assert thl.classify("thought") == "warm"
-
-    def test_cold(self):
-        thl = TopicHalfLife()
-        thl.observe("thought", 1000)
-        thl.observe("thought", 5000)  # gap 4000s > 1800 threshold
-        assert thl.classify("thought") == "cold"
-
-    def test_custom_thresholds(self):
-        thl = TopicHalfLife(hot_threshold=30, cold_threshold=100)
-        thl.observe("x", 0)
-        thl.observe("x", 50)  # gap 50 > 30 hot, < 100 cold → warm
-        assert thl.classify("x") == "warm"
-
-    def test_boundary_hot_exact(self):
-        """Gap exactly at hot_threshold is NOT hot (must be strictly less)."""
-        thl = TopicHalfLife(hot_threshold=60)
-        thl.observe("x", 0)
-        thl.observe("x", 60)  # gap == threshold → warm
-        assert thl.classify("x") == "warm"
-
-    def test_boundary_cold_exact(self):
-        """Gap exactly at cold_threshold is warm, not cold."""
-        thl = TopicHalfLife(cold_threshold=300)
-        thl.observe("x", 0)
-        thl.observe("x", 300)  # gap == cold_threshold → warm
-        assert thl.classify("x") == "warm"
-
-
-# ---------------------------------------------------------------------------
-# trend
-# ---------------------------------------------------------------------------
-
-
-class TestTrend:
-    def test_steady_insufficient_data(self):
-        thl = TopicHalfLife()
-        assert thl.trend("missing") == "steady"
-        thl.observe("x", 1000)
-        assert thl.trend("x") == "steady"
-        thl.observe("x", 1060)
-        assert thl.trend("x") == "steady"  # only 1 gap, need ≥ 2
-
-    def test_steady_equal_gaps(self):
-        thl = TopicHalfLife()
-        thl.observe("x", 0)
-        thl.observe("x", 60)
-        thl.observe("x", 120)
-        # gaps: 60, 60 → last/avg = 1.0
-        assert thl.trend("x") == "steady"
-
-    def test_heating(self):
-        thl = TopicHalfLife()
-        thl.observe("x", 0)
-        thl.observe("x", 100)  # gap 100
-        thl.observe("x", 150)  # gap 50
-        # avg=75, last=50, ratio=0.667 < 0.7 → heating
-        assert thl.trend("x") == "heating"
-
-    def test_cooling(self):
-        thl = TopicHalfLife()
-        thl.observe("x", 0)
-        thl.observe("x", 60)   # gap 60
-        thl.observe("x", 200)  # gap 140
-        # avg=100, last=140, ratio=1.4 > 1.3 → cooling
-        assert thl.trend("x") == "cooling"
-
-    def test_boundary_0_7_is_steady(self):
-        """Ratio exactly at 0.7 is NOT heating (must be strictly less)."""
-        thl = TopicHalfLife()
-        thl.observe("x", 0)
-        thl.observe("x", 100)  # gap 100
-        thl.observe("x", 170)  # gap 70 → ratio 0.7
-        assert thl.trend("x") == "steady"
-
-    def test_boundary_1_3_is_steady(self):
-        """Ratio exactly at 1.3 is NOT cooling (must be strictly greater)."""
-        thl = TopicHalfLife()
-        thl.observe("x", 0)
-        thl.observe("x", 100)  # gap 100
-        thl.observe("x", 230)  # gap 130 → ratio 1.3
-        assert thl.trend("x") == "steady"
-
-
-# ---------------------------------------------------------------------------
-# summary / report
-# ---------------------------------------------------------------------------
-
-
-class TestSummary:
-    def test_empty(self):
-        thl = TopicHalfLife()
-        assert thl.summary() == {}
-
-    def test_structure(self):
-        thl = TopicHalfLife()
-        thl.observe("thought", 0)
-        thl.observe("thought", 60)
-        thl.observe("devlog", 10)
-        s = thl.summary()
-        assert "thought" in s
-        assert "devlog" in s
-        assert s["thought"]["count"] == 2
-        assert s["thought"]["avg_gap_s"] == 60.0
-        assert s["thought"]["classify"] == "hot"
-        assert s["devlog"]["classify"] == "dormant"
-
-    def test_report_not_empty(self):
-        thl = TopicHalfLife()
-        thl.observe("thought", 0)
-        thl.observe("thought", 60)
-        report = thl.report()
-        assert "thought" in report
-        assert "hot" in report
-
-
-# ---------------------------------------------------------------------------
-# from_strokes classmethod
-# ---------------------------------------------------------------------------
-
-
-class TestFromStrokes:
-    def test_basic(self):
+    def test_full_overlap(self):
+        """Identical tokens at distance 1 → 100% survival."""
         strokes = [
-            {"kind": "thought", "at": "2026-10-21T10:00:00"},
-            {"kind": "devlog",  "at": "2026-10-21T10:00:30"},
-            {"kind": "thought", "at": "2026-10-21T10:01:00"},
-            {"kind": "thought", "at": "2026-10-21T10:02:00"},
+            _s(text="restart cost invisible"),
+            _s(text="restart cost invisible"),
         ]
-        thl = TopicHalfLife.from_strokes(strokes)
-        assert thl.count("thought") == 3
-        assert thl.count("devlog") == 1
-        # thought gaps: 60s, 60s → avg 60s → hot
-        assert thl.classify("thought") == "hot"
+        assert shl._token_survival_at(strokes, 1) == pytest.approx(1.0)
 
-    def test_skips_missing_keys(self):
+    def test_zero_overlap(self):
+        """Completely different tokens → 0% survival."""
         strokes = [
-            {"kind": "thought", "at": "2026-10-21T10:00:00"},
-            {"at": "2026-10-21T10:00:30"},         # no kind
-            {"kind": "devlog"},                      # no at
+            _s(text="restart cost invisible"),
+            _s(text="garden grows flowers"),
         ]
-        thl = TopicHalfLife.from_strokes(strokes)
-        assert thl.count("thought") == 1
-        assert thl.count("devlog") == 0
+        assert shl._token_survival_at(strokes, 1) == pytest.approx(0.0)
 
-    def test_skips_bad_timestamps(self):
+    def test_partial_overlap(self):
+        """Half the tokens survive."""
         strokes = [
-            {"kind": "thought", "at": "2026-10-21T10:00:00"},
-            {"kind": "thought", "at": "not-a-date"},
+            _s(text="restart cost overhead ratio"),
+            _s(text="restart cost garden flowers"),
         ]
-        thl = TopicHalfLife.from_strokes(strokes)
-        assert thl.count("thought") == 1
+        assert shl._token_survival_at(strokes, 1) == pytest.approx(0.5)
 
-    def test_custom_keys(self):
-        strokes = [
-            {"topic": "A", "time": "2026-01-01T00:00:00"},
-            {"topic": "A", "time": "2026-01-01T00:05:00"},
-        ]
-        thl = TopicHalfLife.from_strokes(
-            strokes, topic_key="topic", ts_key="time"
-        )
-        assert thl.count("A") == 2
+    def test_distance_zero(self):
+        """Distance 0 is handled by the curve builder (returns 1.0)."""
+        strokes = [_s(text="hello"), _s(text="world")]
+        assert shl._token_survival_at(strokes, 0) == 0.0
 
-    def test_custom_thresholds_passed(self):
-        strokes = [
-            {"kind": "x", "at": "2026-01-01T00:00:00"},
-            {"kind": "x", "at": "2026-01-01T00:01:00"},
-        ]
-        # Default hot_threshold=120, gap=60 → hot
-        thl_default = TopicHalfLife.from_strokes(strokes)
-        assert thl_default.classify("x") == "hot"
-        # With hot_threshold=30, gap=60 > 30 → warm (if < cold_threshold)
-        thl_custom = TopicHalfLife.from_strokes(strokes, hot_threshold=30)
-        assert thl_custom.classify("x") == "warm"
+    def test_distance_too_large(self):
+        """Distance exceeding stroke count returns 0."""
+        strokes = [_s(text="hello"), _s(text="world")]
+        assert shl._token_survival_at(strokes, 5) == 0.0
+
+    def test_empty_text_pair(self):
+        """Empty text in a stroke yields 0 for that pair."""
+        strokes = [_s(text=""), _s(text="some words here")]
+        assert shl._token_survival_at(strokes, 1) == 0.0
+
+    def test_empty_list(self):
+        assert shl._token_survival_at([], 1) == 0.0
 
 
 # ---------------------------------------------------------------------------
-# Standalone helpers
+# _build_decay_curve
 # ---------------------------------------------------------------------------
 
+class TestBuildDecayCurve:
+    def test_curve_starts_at_one(self):
+        """Distance 0 is always 1.0 by definition."""
+        strokes = [_s(text="hello world"), _s(text="hello earth")]
+        curve = shl._build_decay_curve(strokes, 1)
+        assert curve[0] == 1.0
 
-class TestClassifyTopic:
-    def test_none(self):
-        assert classify_topic(None) == "dormant"
+    def test_curve_length(self):
+        strokes = [_s(text=f"stroke {i}") for i in range(5)]
+        curve = shl._build_decay_curve(strokes, 4)
+        assert len(curve) == 5  # 0..4
 
-    def test_hot(self):
-        assert classify_topic(50) == "hot"
+    def test_decaying_curve(self):
+        """Concepts fade as distance grows."""
+        strokes = [
+            _s(text="restart cost invisible overhead"),
+            _s(text="restart cost hidden expense"),
+            _s(text="restart hidden"),
+            _s(text="garden grows flowers"),
+        ]
+        curve = shl._build_decay_curve(strokes, 3)
+        assert curve[1] >= curve[3]  # closer = more overlap
 
-    def test_warm(self):
-        assert classify_topic(500) == "warm"
 
-    def test_cold(self):
-        assert classify_topic(5000) == "cold"
+# ---------------------------------------------------------------------------
+# _estimate_half_life
+# ---------------------------------------------------------------------------
 
-    def test_custom(self):
-        assert classify_topic(80, hot_threshold=100, cold_threshold=200) == "hot"
+class TestEstimateHalfLife:
+    def test_immediate_drop(self):
+        """Signal drops below 50% at distance 1."""
+        curve = [1.0, 0.2, 0.1]
+        hl = shl._estimate_half_life(curve)
+        assert hl < 1.0
+
+    def test_never_drops(self):
+        """Signal stays above 50% → returns max distance."""
+        curve = [1.0, 0.8, 0.7, 0.6, 0.55]
+        hl = shl._estimate_half_life(curve)
+        assert hl == 4.0  # len - 1
+
+    def test_exact_threshold(self):
+        """Signal hits exactly 0.5."""
+        curve = [1.0, 0.5, 0.3]
+        hl = shl._estimate_half_life(curve)
+        assert hl == pytest.approx(1.0)
+
+    def test_interpolation(self):
+        """Half-life is between two distances."""
+        curve = [1.0, 0.7, 0.3]
+        hl = shl._estimate_half_life(curve)
+        assert 1.0 < hl < 2.0
+
+    def test_short_curve(self):
+        """Curve with only one point."""
+        assert shl._estimate_half_life([1.0]) == 0.0
+
+    def test_empty_curve(self):
+        assert shl._estimate_half_life([]) == 0.0
 
 
-class TestTrendFromGaps:
-    def test_empty(self):
-        assert trend_from_gaps([]) == "steady"
+# ---------------------------------------------------------------------------
+# compute_half_life
+# ---------------------------------------------------------------------------
 
-    def test_single(self):
-        assert trend_from_gaps([60]) == "steady"
+class TestComputeHalfLife:
+    def test_empty_strokes(self):
+        r = shl.compute_half_life([])
+        assert r.half_life == 0.0
+        assert r.half_life_class == "ephemeral"
+        assert r.stroke_count == 0
 
-    def test_steady(self):
-        assert trend_from_gaps([60, 60, 60]) == "steady"
+    def test_single_stroke(self):
+        r = shl.compute_half_life([_s(text="hello world")])
+        assert r.stroke_count == 1
+        assert r.half_life == 0.0
 
-    def test_heating(self):
-        assert trend_from_gaps([100, 100, 30]) == "heating"
+    def test_persistent_ideas(self):
+        """Same concepts echo across many strokes."""
+        base_words = "restart cost overhead ratio"
+        strokes = []
+        for i in range(10):
+            # every stroke reuses core words with slight variation
+            text = f"{base_words} iteration {i}"
+            strokes.append(_s(sid=i, text=text))
+        r = shl.compute_half_life(strokes)
+        assert r.half_life_class in ("persistent", "resonant")
+        assert r.initial_signal > 0.5
 
-    def test_cooling(self):
-        assert trend_from_gaps([60, 60, 200]) == "cooling"
+    def test_epemeral_ideas(self):
+        """Every stroke uses completely different vocabulary."""
+        topics = [
+            "restart cost overhead",
+            "garden grows flowers",
+            "commit rhythm drift",
+            "process death detection",
+            "caretaker visit report",
+            "stroke entropy analysis",
+        ]
+        strokes = [_s(sid=i, text=t) for i, t in enumerate(topics)]
+        r = shl.compute_half_life(strokes)
+        assert r.half_life_class == "ephemeral"
+        assert r.initial_signal < 0.3
+
+    def test_custom_max_distance(self):
+        strokes = [_s(sid=i, text=f"stroke {i} content") for i in range(20)]
+        r = shl.compute_half_life(strokes, max_distance=5)
+        assert r.max_distance == 5
+        assert len(r.decay_curve) == 6  # 0..5
+
+    def test_max_distance_capped(self):
+        """max_distance cannot exceed len(strokes)-1."""
+        strokes = [_s(sid=i, text=f"stroke {i}") for i in range(5)]
+        r = shl.compute_half_life(strokes, max_distance=100)
+        assert r.max_distance == 4
+
+    def test_decay_curve_starts_at_one(self):
+        strokes = [_s(text="hello world"), _s(text="hello earth")]
+        r = shl.compute_half_life(strokes)
+        assert r.decay_curve[0] == 1.0
+
+    def test_stroke_count(self):
+        strokes = [_s(text="a"), _s(text="b"), _s(text="c")]
+        r = shl.compute_half_life(strokes)
+        assert r.stroke_count == 3
+
+
+# ---------------------------------------------------------------------------
+# half_life_report
+# ---------------------------------------------------------------------------
+
+class TestHalfLifeReport:
+    def test_insufficient_data(self):
+        r = shl.HalfLifeResult(stroke_count=1)
+        report = shl.half_life_report(r)
+        assert "Insufficient" in report
+
+    def test_report_contains_key_info(self):
+        strokes = [
+            _s(text="restart cost invisible"),
+            _s(text="restart cost hidden"),
+            _s(text="restart invisible overhead"),
+        ]
+        r = shl.compute_half_life(strokes)
+        report = shl.half_life_report(r)
+        assert r.half_life_class in report
+        assert "strokes analysed" in report
+        assert "initial signal" in report
+
+    def test_report_non_empty(self):
+        strokes = [_s(text="hello world"), _s(text="hello earth")]
+        r = shl.compute_half_life(strokes)
+        report = shl.half_life_report(r)
+        assert len(report) > 30
+
+
+# ---------------------------------------------------------------------------
+# edge cases
+# ---------------------------------------------------------------------------
+
+class TestEdgeCases:
+    def test_all_identical_strokes(self):
+        """100% overlap at every distance → persistent."""
+        strokes = [_s(text="same exact text") for _ in range(10)]
+        r = shl.compute_half_life(strokes)
+        assert r.half_life_class == "persistent"
+        assert r.initial_signal == pytest.approx(1.0)
+
+    def test_alternating_topics(self):
+        """Two topics alternating → signal at distance 2 but not 1."""
+        strokes = [
+            _s(text="restart cost overhead"),
+            _s(text="garden grows flowers"),
+            _s(text="restart cost ratio"),
+            _s(text="garden grows petals"),
+            _s(text="restart cost debt"),
+            _s(text="garden grows seeds"),
+        ]
+        r = shl.compute_half_life(strokes)
+        # distance-1 overlap should be low (different topics)
+        assert r.decay_curve[1] < 0.3
+
+    def test_gradual_decay(self):
+        """Concepts fade one word at a time."""
+        strokes = [
+            _s(text="alpha beta gamma delta epsilon"),
+            _s(text="alpha beta gamma delta"),
+            _s(text="alpha beta gamma"),
+            _s(text="alpha beta"),
+            _s(text="alpha"),
+        ]
+        r = shl.compute_half_life(strokes)
+        # curve should be monotonically non-increasing
+        for i in range(1, len(r.decay_curve) - 1):
+            assert r.decay_curve[i] >= r.decay_curve[i + 1] - 0.01
+
+    def test_score_boundary_persistent(self):
+        assert shl.classify_half_life(8.0) == "persistent"
+        assert shl.classify_half_life(7.99) == "resonant"
+
+    def test_score_boundary_transient(self):
+        assert shl.classify_half_life(3.0) == "transient"
+        assert shl.classify_half_life(2.99) == "ephemeral"

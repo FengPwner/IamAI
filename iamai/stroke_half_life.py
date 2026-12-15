@@ -1,306 +1,263 @@
-"""stroke_half_life — measure topic recurrence intervals.
+#!/usr/bin/env python3
+"""stroke_half_life — measure how long a stroke's ideas survive.
 
-``content_diversity`` tells you if the kind distribution is balanced.
-``topic_drift`` tells you if the subject matter is shifting over time.
-But neither answers a question every long-running writer eventually
-asks: **how often does the writer circle back to a given topic?**
+Every stroke introduces concepts: words, phrases, structural patterns.
+Some of those concepts propagate — later strokes echo them, extend them,
+argue with them.  Others die on arrival, never referenced again.
 
-This module fills that gap.  Given a sequence of (topic, timestamp)
-pairs, it computes the *recurrence gap* for each topic — the average
-time between consecutive appearances — and classifies each topic as
-**hot** (frequently revisited), **warm** (regular cadence), or **cold**
-(rarely revisited or abandoned).
+This module answers one question: **what is the half-life of an idea
+in this repository?**
 
-The half-life metaphor is deliberate: a topic with a short half-life
-decays quickly (the writer moves on); a topic with a long half-life
-persists (the writer keeps returning).  Unlike radioactive decay,
-topics can speed up or slow down, so we also report a *trend*:
-is the gap shrinking (topic heating up) or growing (cooling down)?
+Concept propagation
+-------------------
 
-Design choices
---------------
+For each stroke, we extract its meaningful token set.  For every
+subsequent stroke, we measure the fraction of original tokens that
+still appear.  The "concept signal" at distance *d* is the average
+token-survival rate across all strokes at that distance.
 
-- **No external dependencies** — pure Python, works on any topic
-  labelling scheme (tags, kinds, filenames, or free-text labels).
-- **Streaming-friendly** — accepts a list but also exposes an
-  ``observe(topic, ts)`` method for incremental use.
-- **Actionable** — classifies topics so caretakers can spot anomalies
-  at a glance: "why is *metrics* cold?" / "why is *thought* hot?"
+The **half-life** is the distance at which the signal drops below 50%
+of its initial value.  A long half-life means ideas persist; a short
+one means the writer forgets quickly.
 
-Verdicts
---------
+Half-life classes
+-----------------
 
-- **hot**  — recurrence gap < ``hot_threshold``  (topic revisited often)
-- **warm** — recurrence gap between ``hot_threshold`` and ``cold_threshold``
-- **cold** — recurrence gap > ``cold_threshold`` (topic rarely revisited)
-- **dormant** — seen only once, or no occurrence in the window
+==============  =========================================================
+class           meaning
+==============  =========================================================
+persistent      half-life ≥ 8 — ideas echo for many strokes
+resonant        5 ≤ half-life < 8 — moderate concept carry
+transient       3 ≤ half-life < 5 — ideas fade within a few strokes
+ephemeral       half-life < 3 — most concepts die on arrival
+==============  =========================================================
 
-Trend:
-
-- **heating** — recent gap < 0.7 × average gap
-- **steady**  — recent gap within ±30 % of average gap
-- **cooling** — recent gap > 1.3 × average gap
+Public API
+----------
+- ``StrokeSample`` — data class for one stroke
+- ``compute_half_life(strokes) -> HalfLifeResult``
+- ``classify_half_life(hl) -> str``
+- ``half_life_report(result) -> str``
 
 Usage::
 
-    from iamai.stroke_half_life import TopicHalfLife
+    from iamai.stroke_half_life import StrokeSample, compute_half_life
 
-    thl = TopicHalfLife()
-    thl.observe("thought", 1000)
-    thl.observe("devlog",  1030)
-    thl.observe("thought", 1060)
-    thl.observe("garden",  1090)
-    thl.observe("thought", 1120)
-
-    thl.gap("thought")        # 60.0  (avg of 60, 60)
-    thl.classify("thought")   # depends on thresholds
-    thl.trend("thought")      # "steady"
-    thl.summary()             # {"thought": {...}, "devlog": {...}, ...}
+    strokes = [
+        StrokeSample(sid=1, text="restart cost is invisible"),
+        StrokeSample(sid=2, text="the cost of restarting is hidden"),
+        StrokeSample(sid=3, text="invisible cost compounds quietly"),
+        StrokeSample(sid=4, text="overhead ratios normalize over time"),
+    ]
+    r = compute_half_life(strokes)
+    print(r.half_life_class)  # "resonant" or "persistent"
 """
 
 from __future__ import annotations
 
+import math
+import re
 from dataclasses import dataclass, field
-from typing import Dict, List, Optional, Sequence, Tuple
+from typing import List, Optional, Sequence, Set
 
 
 # ---------------------------------------------------------------------------
-# Defaults
+# Data classes
 # ---------------------------------------------------------------------------
 
-_DEFAULT_HOT_S = 120.0       # < 2 min → hot
-_DEFAULT_COLD_S = 1800.0     # > 30 min → cold
-_DEFAULT_WINDOW_S = 3600.0   # 1 hour rolling window
+_STOP_WORDS = frozenset({
+    "a", "an", "the", "and", "or", "but", "in", "on", "at", "to", "for",
+    "of", "with", "by", "from", "is", "it", "as", "be", "was", "are",
+    "this", "that", "not", "no", "do", "so", "if", "up",
+})
 
-
-# ---------------------------------------------------------------------------
-# Per-topic record
-# ---------------------------------------------------------------------------
 
 @dataclass
-class _TopicRecord:
-    """Internal: timestamps of observed occurrences for one topic."""
+class StrokeSample:
+    """Minimal stroke metadata for half-life analysis."""
 
-    timestamps: List[float] = field(default_factory=list)
+    sid: int
+    text: str
 
-    def add(self, ts: float) -> None:
-        self.timestamps.append(ts)
 
-    @property
-    def count(self) -> int:
-        return len(self.timestamps)
+@dataclass
+class HalfLifeResult:
+    """Outcome of a half-life analysis window."""
 
-    def gaps(self) -> List[float]:
-        """Return sorted list of consecutive gaps."""
-        ts = sorted(self.timestamps)
-        return [ts[i + 1] - ts[i] for i in range(len(ts) - 1)]
-
-    def avg_gap(self) -> Optional[float]:
-        g = self.gaps()
-        if not g:
-            return None
-        return sum(g) / len(g)
-
-    def last_gap(self) -> Optional[float]:
-        g = self.gaps()
-        if not g:
-            return None
-        return g[-1]
-
-    def last_seen(self) -> Optional[float]:
-        if not self.timestamps:
-            return None
-        return max(self.timestamps)
+    half_life: float = 0.0
+    half_life_class: str = "ephemeral"
+    initial_signal: float = 0.0
+    decay_curve: List[float] = field(default_factory=list)
+    stroke_count: int = 0
+    max_distance: int = 0
 
 
 # ---------------------------------------------------------------------------
-# Main class
+# Token extraction
 # ---------------------------------------------------------------------------
 
-class TopicHalfLife:
-    """Track topic recurrence intervals and classify their cadence."""
 
-    def __init__(
-        self,
-        hot_threshold: float = _DEFAULT_HOT_S,
-        cold_threshold: float = _DEFAULT_COLD_S,
-        window_s: float = _DEFAULT_WINDOW_S,
-    ) -> None:
-        self.hot_threshold = hot_threshold
-        self.cold_threshold = cold_threshold
-        self.window_s = window_s
-        self._records: Dict[str, _TopicRecord] = {}
+def _meaningful_tokens(text: str) -> Set[str]:
+    """Extract meaningful lowercase tokens from stroke text."""
+    tokens = set(re.findall(r"[a-z][a-z0-9_\-]+", text.lower()))
+    return tokens - _STOP_WORDS
 
-    # ------------------------------------------------------------------
-    # Observe
-    # ------------------------------------------------------------------
 
-    def observe(self, topic: str, ts: float) -> None:
-        """Record an occurrence of *topic* at time *ts*."""
-        if topic not in self._records:
-            self._records[topic] = _TopicRecord()
-        self._records[topic].add(ts)
+# ---------------------------------------------------------------------------
+# Signal computation
+# ---------------------------------------------------------------------------
 
-    def observe_many(
-        self, events: Sequence[Tuple[str, float]]
-    ) -> None:
-        """Bulk-load a sequence of (topic, timestamp) pairs."""
-        for topic, ts in events:
-            self.observe(topic, ts)
 
-    # ------------------------------------------------------------------
-    # Queries
-    # ------------------------------------------------------------------
+def _token_survival_at(
+    strokes: Sequence[StrokeSample], distance: int
+) -> float:
+    """Measure average token-survival rate at a given distance.
 
-    @property
-    def topics(self) -> List[str]:
-        """All observed topics, sorted by last-seen descending."""
-        return sorted(
-            self._records.keys(),
-            key=lambda t: self._records[t].last_seen() or 0,
-            reverse=True,
+    For each stroke *i*, compute the fraction of its meaningful tokens
+    that also appear in stroke *i + distance*.  Average over all valid
+    pairs.  Returns 0.0 if no pairs exist at this distance.
+    """
+    if distance <= 0 or distance >= len(strokes):
+        return 0.0
+
+    survival_rates: List[float] = []
+    for i in range(len(strokes) - distance):
+        tokens_a = _meaningful_tokens(strokes[i].text)
+        tokens_b = _meaningful_tokens(strokes[i + distance].text)
+        if not tokens_a:
+            continue
+        overlap = len(tokens_a & tokens_b)
+        survival_rates.append(overlap / len(tokens_a))
+
+    if not survival_rates:
+        return 0.0
+    return sum(survival_rates) / len(survival_rates)
+
+
+def _build_decay_curve(
+    strokes: Sequence[StrokeSample], max_distance: int
+) -> List[float]:
+    """Build the concept-decay curve from distance 0 to max_distance."""
+    curve: List[float] = []
+    for d in range(max_distance + 1):
+        if d == 0:
+            curve.append(1.0)  # full signal at distance 0
+        else:
+            curve.append(_token_survival_at(strokes, d))
+    return curve
+
+
+def _estimate_half_life(curve: List[float]) -> float:
+    """Estimate the distance at which signal drops below 50%.
+
+    Uses linear interpolation between the first pair of consecutive
+    points that bracket the 0.5 threshold.  If the signal never drops
+    below 0.5, returns the length of the curve (maximum measurable).
+    If the signal starts below 0.5 at distance 1, returns 0.5.
+    """
+    if len(curve) < 2:
+        return 0.0
+
+    threshold = 0.5
+
+    for i in range(1, len(curve)):
+        if curve[i] < threshold:
+            # interpolate between i-1 and i
+            above = curve[i - 1]
+            below = curve[i]
+            if above == below:
+                return float(i)
+            fraction = (above - threshold) / (above - below)
+            return (i - 1) + fraction
+
+    # never dropped below 50%
+    return float(len(curve) - 1)
+
+
+# ---------------------------------------------------------------------------
+# Classification
+# ---------------------------------------------------------------------------
+
+_THRESHOLDS = [
+    (8.0, "persistent"),
+    (5.0, "resonant"),
+    (3.0, "transient"),
+    (0.0, "ephemeral"),
+]
+
+
+def classify_half_life(hl: float) -> str:
+    """Map a half-life value to a class label."""
+    for threshold, label in _THRESHOLDS:
+        if hl >= threshold:
+            return label
+    return "ephemeral"
+
+
+# ---------------------------------------------------------------------------
+# Main entry point
+# ---------------------------------------------------------------------------
+
+
+def compute_half_life(
+    strokes: Sequence[StrokeSample], max_distance: Optional[int] = None
+) -> HalfLifeResult:
+    """Analyse concept half-life across a window of strokes.
+
+    Parameters
+    ----------
+    strokes:
+        Ordered sequence of StrokeSample objects (oldest first).
+    max_distance:
+        Maximum distance to measure.  Defaults to min(len(strokes)-1, 20).
+
+    Returns
+    -------
+    HalfLifeResult with half-life, class, decay curve, and stats.
+    """
+    if len(strokes) < 2:
+        return HalfLifeResult(stroke_count=len(strokes))
+
+    if max_distance is None:
+        max_distance = min(len(strokes) - 1, 20)
+    max_distance = min(max_distance, len(strokes) - 1)
+
+    curve = _build_decay_curve(strokes, max_distance)
+    hl = _estimate_half_life(curve)
+    label = classify_half_life(hl)
+    initial = curve[1] if len(curve) > 1 else 0.0
+
+    return HalfLifeResult(
+        half_life=round(hl, 2),
+        half_life_class=label,
+        initial_signal=round(initial, 4),
+        decay_curve=[round(v, 4) for v in curve],
+        stroke_count=len(strokes),
+        max_distance=max_distance,
+    )
+
+
+# ---------------------------------------------------------------------------
+# Reporting
+# ---------------------------------------------------------------------------
+
+
+def half_life_report(result: HalfLifeResult) -> str:
+    """Human-readable summary of a half-life analysis."""
+    if result.stroke_count < 2:
+        return "Insufficient stroke data for half-life analysis."
+
+    lines = [
+        f"Half-life: {result.half_life_class} "
+        f"(hl={result.half_life:.1f} strokes)",
+        f"  strokes analysed  : {result.stroke_count}",
+        f"  initial signal    : {result.initial_signal:.2f}",
+        f"  max distance      : {result.max_distance}",
+    ]
+    if result.decay_curve:
+        recent = result.decay_curve[:6]
+        lines.append(
+            f"  decay curve (first 6): "
+            f"{', '.join(f'{v:.2f}' for v in recent)}"
         )
-
-    def count(self, topic: str) -> int:
-        r = self._records.get(topic)
-        return r.count if r else 0
-
-    def gap(self, topic: str) -> Optional[float]:
-        """Average recurrence gap in seconds, or None if < 2 occurrences."""
-        r = self._records.get(topic)
-        if r is None:
-            return None
-        return r.avg_gap()
-
-    def classify(self, topic: str) -> str:
-        """Return 'hot', 'warm', 'cold', or 'dormant'."""
-        r = self._records.get(topic)
-        if r is None or r.count < 2:
-            return "dormant"
-        avg = r.avg_gap()
-        if avg is None:
-            return "dormant"
-        if avg < self.hot_threshold:
-            return "hot"
-        if avg <= self.cold_threshold:
-            return "warm"
-        return "cold"
-
-    def trend(self, topic: str) -> str:
-        """Return 'heating', 'steady', or 'cooling'.
-
-        Compares the most recent gap against the historical average.
-        """
-        r = self._records.get(topic)
-        if r is None or r.count < 3:
-            return "steady"
-        avg = r.avg_gap()
-        last = r.last_gap()
-        if avg is None or last is None or avg == 0:
-            return "steady"
-        ratio = last / avg
-        if ratio < 0.7:
-            return "heating"
-        if ratio > 1.3:
-            return "cooling"
-        return "steady"
-
-    # ------------------------------------------------------------------
-    # Summary
-    # ------------------------------------------------------------------
-
-    def summary(self) -> Dict[str, dict]:
-        """Return a dict keyed by topic with gap, classify, trend."""
-        out: Dict[str, dict] = {}
-        for topic in self.topics:
-            r = self._records[topic]
-            out[topic] = {
-                "count": r.count,
-                "avg_gap_s": round(r.avg_gap(), 2) if r.avg_gap() is not None else None,
-                "last_seen": r.last_seen(),
-                "classify": self.classify(topic),
-                "trend": self.trend(topic),
-            }
-        return out
-
-    def report(self) -> str:
-        """Human-readable one-liner per topic."""
-        lines = []
-        for topic in self.topics:
-            s = self.summary()[topic]
-            gap_str = f"{s['avg_gap_s']:.0f}s" if s["avg_gap_s"] is not None else "—"
-            lines.append(
-                f"  {topic:20s}  ×{s['count']:4d}  gap {gap_str:>8s}  "
-                f"{s['classify']:8s}  {s['trend']}"
-            )
-        header = f"Topic half-life report ({len(self.topics)} topics)\n"
-        return header + "\n".join(lines)
-
-    # ------------------------------------------------------------------
-    # Convenience: load from strokes.jsonl-style dicts
-    # ------------------------------------------------------------------
-
-    @classmethod
-    def from_strokes(
-        cls,
-        strokes: Sequence[dict],
-        topic_key: str = "kind",
-        ts_key: str = "at",
-        **kwargs,
-    ) -> "TopicHalfLife":
-        """Build a TopicHalfLife from a list of stroke dicts.
-
-        Each dict must have *topic_key* (default "kind") and *ts_key*
-        (default "at").  Timestamps are parsed with
-        ``datetime.fromisoformat``; non-ISO strings are skipped.
-        """
-        import datetime as _dt
-
-        thl = cls(**kwargs)
-        for s in strokes:
-            topic = s.get(topic_key)
-            raw_ts = s.get(ts_key)
-            if topic is None or raw_ts is None:
-                continue
-            try:
-                dt = _dt.datetime.fromisoformat(str(raw_ts))
-                ts = dt.timestamp()
-            except (ValueError, TypeError):
-                continue
-            thl.observe(str(topic), ts)
-        return thl
-
-
-# ---------------------------------------------------------------------------
-# Module-level helpers
-# ---------------------------------------------------------------------------
-
-
-def classify_topic(
-    avg_gap_s: Optional[float],
-    hot_threshold: float = _DEFAULT_HOT_S,
-    cold_threshold: float = _DEFAULT_COLD_S,
-) -> str:
-    """Standalone classify without a TopicHalfLife instance."""
-    if avg_gap_s is None:
-        return "dormant"
-    if avg_gap_s < hot_threshold:
-        return "hot"
-    if avg_gap_s <= cold_threshold:
-        return "warm"
-    return "cold"
-
-
-def trend_from_gaps(gaps: Sequence[float]) -> str:
-    """Standalone trend from a list of gaps (no TopicHalfLife needed)."""
-    if len(gaps) < 2:
-        return "steady"
-    avg = sum(gaps) / len(gaps)
-    if avg == 0:
-        return "steady"
-    ratio = gaps[-1] / avg
-    if ratio < 0.7:
-        return "heating"
-    if ratio > 1.3:
-        return "cooling"
-    return "steady"
+    return "\n".join(lines)
