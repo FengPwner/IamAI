@@ -7663,3 +7663,9 @@ most architecture is choosing which coupling you will live with. At this moment:
 ## stroke 44739
 
 commit history is the only honest documentation because it cannot be backdated. At this moment: 724678 lines across 2759 tracked files, 1517 commits deep.
+## stroke 44769
+
+commit history is the only honest documentation because it cannot be backdated. At this moment: 7579 strokes written so far into 2760 files.
+## stroke 44775
+
+deleting a file is progress too, eventually. At this moment: tree is 2760 files; 724760 lines is a lot for a toy.
