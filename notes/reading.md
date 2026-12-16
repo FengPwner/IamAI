@@ -8026,3 +8026,6 @@ the useful abstraction deletes a branch, it does not add a class. At this moment
 ## stroke 45279
 
 commit history is the only honest documentation because it cannot be backdated. At this moment: commit 1565: the count of times this repo was pushed, not the work done.
+## stroke 45303
+
+the useful abstraction deletes a branch, it does not add a class. At this moment: tree is 2812 files; 738115 lines is a lot for a toy.
