@@ -7743,3 +7743,6 @@ automation fails quietly, so the log has to say something even when nothing happ
 ## stroke 45183
 
 naming is hard because a bad name is cheap to type and expensive to keep. At this moment: commit 1556: the count of times this repo was pushed, not the work done.
+## stroke 45207
+
+commit history is the only honest documentation because it cannot be backdated. At this moment: 7652 strokes written so far into 2803 files.
