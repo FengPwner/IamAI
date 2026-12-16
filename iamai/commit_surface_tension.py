@@ -1,414 +1,380 @@
-#!/usr/bin/env python3
-"""commit_surface_tension — measure how tightly coupled a codebase's boundary is.
+"""commit_surface_tension — measure how broadly commits touch the file tree.
 
-In physics, surface tension is the tendency of liquid surfaces to shrink
-to the minimum possible area.  Molecules at the surface experience
-stronger inward forces than bulk molecules, creating a "skin" that
-resists penetration.  Water striders exploit this to walk on ponds;
-soap breaks it so dishes get clean.
+Each commit has a *surface area* (how many distinct files / directories it
+touches) and a *depth* (how many insertions + deletions per file).  A
+healthy long-running writer should exhibit consistent surface tension:
+neither spraying tiny edits across hundreds of files (high area, low
+depth) nor burrowing deep into one file for hours (low area, high depth).
 
-Codebases have surfaces too.  The **surface** of a codebase is the set
-of files that external consumers (other packages, CLI entry points,
-plugin interfaces, public APIs) depend on.  When these boundary files
-are tightly coupled to internal implementation — every API change
-forces internal rewrites, every new endpoint touches ten modules — the
-codebase has **high surface tension**.  The surface resists being
-broken or reshaped.
+Metrics
+-------
 
-When boundary files are loosely coupled — stable interfaces, clean
-abstractions, thin adapters — the codebase has **low surface tension**.
-Changes at the boundary don't propagate deeply; the surface is
-permeable and easy to reshape.
+1. **breadth** — fraction of tracked files touched by the commit.
+   Normalised to [0, 1].
 
-Surface tension vs related metrics
------------------------------------
+2. **concentration** — Herfindahl–Hirschman Index of per-file line
+   changes.  A commit that changes 10 lines in one file scores 1.0;
+   a commit that spreads 10 lines across 10 files scores ~0.1.
 
-- **Viscosity** measures internal friction during *normal flow*.
-- **Elasticity** measures *recovery after deformation*.
-- **Inertia** measures resistance to *starting* motion.
-- **Surface tension** measures resistance at the *boundary* — how
-  tightly the surface layer is coupled to the interior.
+3. **churn** — total lines changed (insertions + deletions) divided by
+   total tracked lines.  High churn relative to tree size may signal
+   a large refactor or an automated sweep.
 
-A codebase can be low-viscosity internally but have high surface
-tension (smooth internal flow, but every API change is painful).
-The surface and the interior are independent axes of health.
+4. **dispersion** — number of distinct top-level directories touched.
+   Scored against the total number of top-level directories.
 
-Surface tension dimensions
----------------------------
+Composite tension::
 
-========================  ================================================
-metric                    meaning
-========================  ================================================
-boundary_ratio            fraction of tracked files that are "boundary"
-                          files (API endpoints, public modules, __init__.py
-                          files that re-export, CLI entry points)
-                          (higher = more surface area relative to volume)
-coupling_depth            mean number of internal files transitively
-                          imported by each boundary file
-                          (higher = deeper dependency chains from surface)
-cohesion_index            fraction of boundary files that share imports
-                          with at least one other boundary file
-                          (higher = boundary files are interlinked)
-permeability              fraction of commits that touch *only* boundary
-                          files without requiring changes to internal files
-                          (higher = surface changes don't propagate)
-surface_area              total number of distinct boundary files seen
-                          in the analysis window
-surface_stability         fraction of boundary files that remain unchanged
-                          across the entire window
-                          (higher = the surface is rigid / stable)
-tension_score             composite 0.0–1.0: high = sealed (tightly
-                          coupled surface); low = porous (loose coupling)
-tension_class             sealed | tight | cohesive | porous | open
-========================  ================================================
+    tension = W_BREADTH * breadth
+            + W_CONC    * (1 - concentration)   # inverted: low conc = good
+            + W_CHURN   * clamp(churn / max_churn)
+            + W_DISP    * dispersion
 
-Tension classes
-----------------
+Verdicts: ``sprawling`` | ``balanced`` | ``focused`` | ``narrow`` | ``sweep``.
 
-==============  ============================================================
-class           meaning
-==============  ============================================================
-sealed          score ≥ 0.80 — the surface is a rigid shell; any API
-                change cascades through internal files; new endpoints
-                require touching many modules
-tight           0.60 ≤ score < 0.80 — the surface is fairly coupled;
-                moderate internal changes needed for boundary updates
-cohesive        0.40 ≤ score < 0.60 — moderate coupling; some boundary
-                changes propagate, others are absorbed locally
-porous          0.20 ≤ score < 0.40 — loose coupling; most boundary
-                changes don't require deep internal modifications
-open            score < 0.20 — the surface is highly permeable; API
-                changes rarely affect internal files; clean abstractions
-==============  ============================================================
-
-Public API
-----------
-- ``SurfaceTensionResult`` — data class holding all computed metrics
-- ``SurfaceTensionTrend`` — data class for how tension evolves over time
-- ``compute_surface_tension(commits, ...) -> SurfaceTensionResult``
-- ``classify_tension(score) -> str``
-- ``surface_tension_report(result) -> str``
-- ``surface_tension_trend(results) -> SurfaceTensionTrend``
-
-Usage::
-
-    from iamai.commit_surface_tension import CommitRecord, compute_surface_tension
-    from datetime import datetime, timedelta
-
-    ref = datetime(2026, 11, 11, 0, 0)
-    commits = [
-        CommitRecord(
-            sha=f"c{i}",
-            timestamp=ref + timedelta(hours=i),
-            files=frozenset([f"iamai/module_{i % 5}.py"]),
-            boundary_files=frozenset([f"iamai/module_{i % 5}.py"] if i % 3 == 0 else []),
-            internal_deps=frozenset([f"iamai/internal_{i % 3}.py"]),
-        )
-        for i in range(20)
-    ]
-    r = compute_surface_tension(commits)
-    print(r.tension_class)  # "cohesive"
+Exit codes:
+  0 — balanced or focused (healthy)
+  1 — sprawling (too broad, shallow edits)
+  2 — narrow (too deep in one area)
+  3 — sweep (suspiciously large surface)
+  4 — error
 """
 
 from __future__ import annotations
 
 import math
-import statistics
+import subprocess
 from dataclasses import dataclass, field
-from datetime import datetime
-from typing import FrozenSet, Optional, Sequence
+from typing import Dict, List, Optional, Sequence, Tuple
+
+# ── defaults ─────────────────────────────────────────────────────────────
+
+DEFAULT_EXPECTED_BREADTH = 0.05       # expect ~5% of tree per commit
+DEFAULT_MAX_CHURN = 0.10              # 10% of tree lines = max reasonable churn
+DEFAULT_W_BREADTH = 0.25
+DEFAULT_W_CONCENTRATION = 0.25
+DEFAULT_W_CHURN = 0.20
+DEFAULT_W_DISPERSION = 0.30
 
 
-# ---------------------------------------------------------------------------
-# Data classes
-# ---------------------------------------------------------------------------
+# ── helpers ───────────────────────────────────────────────────────────────
 
-@dataclass(frozen=True)
-class CommitRecord:
-    """Lightweight commit metadata for surface tension analysis."""
-
-    sha: str
-    timestamp: datetime
-    files: FrozenSet[str] = field(default_factory=frozenset)
-    boundary_files: FrozenSet[str] = field(default_factory=frozenset)
-    internal_deps: FrozenSet[str] = field(default_factory=frozenset)
-
-    def __post_init__(self):
-        if not isinstance(self.files, frozenset):
-            object.__setattr__(self, "files", frozenset(self.files))
-        if not isinstance(self.boundary_files, frozenset):
-            object.__setattr__(self, "boundary_files", frozenset(self.boundary_files))
-        if not isinstance(self.internal_deps, frozenset):
-            object.__setattr__(self, "internal_deps", frozenset(self.internal_deps))
+def _clamp(value: float, lo: float = 0.0, hi: float = 1.0) -> float:
+    """Clamp *value* to [lo, hi]."""
+    if value < lo:
+        return lo
+    if value > hi:
+        return hi
+    return value
 
 
-@dataclass(frozen=True)
-class SurfaceTensionResult:
-    """Computed surface tension metrics for an analysis window."""
-
-    window_commits: int
-    window_hours: float
-    boundary_ratio: float
-    coupling_depth: float
-    cohesion_index: float
-    permeability: float
-    surface_area: int
-    surface_stability: float
-    tension_score: float
-    tension_class: str
+def _safe_div(numerator: float, denominator: float, default: float = 0.0) -> float:
+    """Division that returns *default* on zero denominator."""
+    if denominator == 0:
+        return default
+    return numerator / denominator
 
 
-@dataclass(frozen=True)
-class SurfaceTensionTrend:
-    """How surface tension evolves across a series of measurements."""
-
-    direction: str          # "increasing" | "stable" | "decreasing"
-    score_delta: float
-    earliest_score: float
-    latest_score: float
-    sample_count: int
+def _top_dir(path: str) -> str:
+    """Return the first directory component of *path*, or '.' for root files."""
+    parts = path.replace("\\", "/").split("/")
+    if len(parts) <= 1:
+        return "."
+    return parts[0]
 
 
-# ---------------------------------------------------------------------------
-# Classification
-# ---------------------------------------------------------------------------
+# ── stat parsing ─────────────────────────────────────────────────────────
 
-def classify_tension(score: float) -> str:
-    """Map a 0.0–1.0 tension score to a human-readable class."""
-    if score >= 0.80:
-        return "sealed"
-    if score >= 0.60:
-        return "tight"
-    if score >= 0.40:
-        return "cohesive"
-    if score >= 0.20:
-        return "porous"
-    return "open"
+def parse_diff_stat(stat_lines: Sequence[str]) -> Dict[str, int]:
+    """Parse ``git diff --numstat`` output into {path: lines_changed}.
 
-
-# ---------------------------------------------------------------------------
-# Core computation
-# ---------------------------------------------------------------------------
-
-def _is_boundary(filename: str) -> bool:
-    """Heuristic: is a file likely a boundary/interface file?
-
-    Treats the following as boundary indicators:
-    - Files in an ``api/`` directory
-    - Files named ``__init__.py`` (re-exports)
-    - Files in ``cli/`` or ``cmd/`` directories
-    - Files with ``handler``, ``endpoint``, ``route``, ``view`` in name
-    - Files explicitly marked in boundary_files set (preferred)
+    Each line looks like: ``<ins>\\t<del>\\t<path>``
+    Binary files show ``-`` for ins/del; these are counted as 0.
     """
-    parts = filename.lower().split("/")
-    name = parts[-1] if parts else ""
-    boundary_dirs = {"api", "cli", "cmd", "views", "routes"}
-    if boundary_dirs & set(parts[:-1]):
-        return True
-    if name == "__init__.py":
-        return True
-    for keyword in ("handler", "endpoint", "route", "view", "adapter", "facade"):
-        if keyword in name:
-            return True
-    return False
+    result: Dict[str, int] = {}
+    for line in stat_lines:
+        line = line.strip()
+        if not line:
+            continue
+        parts = line.split("\t")
+        if len(parts) < 3:
+            continue
+        ins_s, del_s, path = parts[0], parts[1], parts[2]
+        ins = 0 if ins_s == "-" else int(ins_s)
+        dels = 0 if del_s == "-" else int(del_s)
+        # Handle renames: "old => new" or "{old => new}/path"
+        if " => " in path:
+            # Simplified: take the new path
+            path = path.split(" => ")[-1].rstrip("}")
+            if "/" in path:
+                path = path.rsplit("/", 1)[-1] if "}" not in path else path
+        result[path] = ins + dels
+    return result
 
 
-def compute_surface_tension(
-    commits: Sequence[CommitRecord],
-    *,
-    boundary_files_override: Optional[FrozenSet[str]] = None,
-) -> SurfaceTensionResult:
-    """Compute surface tension metrics from a sequence of commits.
+# ── scoring functions ────────────────────────────────────────────────────
+
+def breadth_score(files_touched: int, total_tracked: int,
+                  expected: float = DEFAULT_EXPECTED_BREADTH) -> float:
+    """Score how much of the tree a commit covers.
+
+    Returns 1.0 when the commit touches approximately the expected
+    fraction; lower when it touches far less, capped at 1.0 when more.
+    """
+    if total_tracked == 0:
+        return 0.0
+    actual = files_touched / total_tracked
+    return _clamp(actual / expected) if expected > 0 else 0.0
+
+
+def concentration_index(per_file_changes: Dict[str, int]) -> float:
+    """Compute Herfindahl–Hirschman Index of line-change concentration.
+
+    Returns a value in [0, 1].  1.0 = all changes in one file.
+    Lower = more spread out.
+    """
+    total = sum(per_file_changes.values())
+    if total == 0:
+        return 0.0
+    shares = [v / total for v in per_file_changes.values()]
+    return sum(s * s for s in shares)
+
+
+def churn_score(total_changed: int, total_tracked_lines: int,
+                max_churn: float = DEFAULT_MAX_CHURN) -> float:
+    """Score how much of the tree's content is being rewritten.
+
+    Returns a clamped ratio of lines changed to total tracked lines,
+    normalised against *max_churn*.
+    """
+    if total_tracked_lines == 0:
+        return 0.0
+    actual = total_changed / total_tracked_lines
+    return _clamp(actual / max_churn) if max_churn > 0 else 0.0
+
+
+def dispersion_score(dirs_touched: int, total_top_dirs: int) -> float:
+    """Score how many top-level directories the commit spans.
+
+    Returns 1.0 when all top-level dirs are touched; lower otherwise.
+    """
+    if total_top_dirs == 0:
+        return 0.0
+    return _clamp(dirs_touched / total_top_dirs)
+
+
+# ── composite ────────────────────────────────────────────────────────────
+
+@dataclass
+class TensionResult:
+    """Result of a single-commit surface tension analysis."""
+
+    breadth: float
+    concentration: float
+    churn: float
+    dispersion: float
+    files_touched: int
+    total_changed: int
+    dirs_touched: int
+    top_dirs: List[str] = field(default_factory=list)
+    w_breadth: float = DEFAULT_W_BREADTH
+    w_concentration: float = DEFAULT_W_CONCENTRATION
+    w_churn: float = DEFAULT_W_CHURN
+    w_dispersion: float = DEFAULT_W_DISPERSION
+
+    @property
+    def tension(self) -> float:
+        """Composite tension score in [0, 1]."""
+        return (
+            self.w_breadth * self.breadth
+            + self.w_concentration * (1.0 - self.concentration)
+            + self.w_churn * self.churn
+            + self.w_dispersion * self.dispersion
+        )
+
+    @property
+    def verdict(self) -> str:
+        """Classify the commit's surface pattern."""
+        t = self.tension
+        if self.concentration > 0.8 and self.files_touched <= 2:
+            return "narrow"
+        if self.breadth > 0.8 and self.churn > 0.6:
+            return "sweep"
+        if t >= 0.7:
+            return "sprawling"
+        if t >= 0.4:
+            return "balanced"
+        return "focused"
+
+    @property
+    def exit_code(self) -> int:
+        """Map verdict to process exit code."""
+        mapping = {
+            "balanced": 0,
+            "focused": 0,
+            "sprawling": 1,
+            "narrow": 2,
+            "sweep": 3,
+        }
+        return mapping.get(self.verdict, 4)
+
+    def summary(self) -> Dict:
+        """Return a compact dict summary."""
+        return {
+            "tension": round(self.tension, 4),
+            "verdict": self.verdict,
+            "breadth": round(self.breadth, 4),
+            "concentration": round(self.concentration, 4),
+            "churn": round(self.churn, 4),
+            "dispersion": round(self.dispersion, 4),
+            "files_touched": self.files_touched,
+            "total_changed": self.total_changed,
+            "dirs_touched": self.dirs_touched,
+        }
+
+
+def analyze_commit(
+    per_file_changes: Dict[str, int],
+    total_tracked: int = 2788,
+    total_tracked_lines: int = 732000,
+    expected_breadth: float = DEFAULT_EXPECTED_BREADTH,
+    max_churn: float = DEFAULT_MAX_CHURN,
+    w_breadth: float = DEFAULT_W_BREADTH,
+    w_concentration: float = DEFAULT_W_CONCENTRATION,
+    w_churn: float = DEFAULT_W_CHURN,
+    w_dispersion: float = DEFAULT_W_DISPERSION,
+) -> TensionResult:
+    """Analyze a single commit's surface tension from its diff stats.
 
     Parameters
     ----------
-    commits
-        Ordered sequence of ``CommitRecord`` objects (oldest first).
-    boundary_files_override
-        Optional explicit set of boundary files.  When provided, overrides
-        the heuristic detection.
-
-    Returns
-    -------
-    SurfaceTensionResult with all computed metrics.
+    per_file_changes : dict
+        Mapping of file path → total lines changed (ins + del).
+    total_tracked : int
+        Total number of tracked files in the repo.
+    total_tracked_lines : int
+        Total lines across all tracked files.
     """
-    if len(commits) < 2:
-        return SurfaceTensionResult(
-            window_commits=len(commits),
-            window_hours=0.0,
-            boundary_ratio=0.0,
-            coupling_depth=0.0,
-            cohesion_index=0.0,
-            permeability=1.0,
-            surface_area=0,
-            surface_stability=1.0,
-            tension_score=0.0,
-            tension_class="open",
-        )
+    files_touched = len(per_file_changes)
+    total_changed = sum(per_file_changes.values())
+    dirs = {_top_dir(p) for p in per_file_changes}
 
-    # --- Collect all files and identify boundary files ---
-    all_files: set[str] = set()
-    all_boundary: set[str] = set()
-    all_internal: set[str] = set()
+    # Estimate total top-level dirs from the touched set when unknown.
+    # In real usage, callers should pass the actual count.
+    total_top_dirs = max(len(dirs), 1)
 
-    for c in commits:
-        all_files.update(c.files)
-        if boundary_files_override is not None:
-            all_boundary.update(c.boundary_files & boundary_files_override)
-        else:
-            all_boundary.update(f for f in c.files if _is_boundary(f))
-            all_boundary.update(c.boundary_files)
-        all_internal.update(c.internal_deps)
+    b = breadth_score(files_touched, total_tracked, expected_breadth)
+    c = concentration_index(per_file_changes)
+    ch = churn_score(total_changed, total_tracked_lines, max_churn)
+    d = dispersion_score(len(dirs), total_top_dirs)
 
-    total_files = len(all_files) or 1
-
-    # 1. Boundary ratio
-    boundary_ratio = len(all_boundary) / total_files
-
-    # 2. Coupling depth: mean internal deps per boundary file per commit
-    coupling_depths: list[float] = []
-    for c in commits:
-        b_files = c.boundary_files if c.boundary_files else frozenset(
-            f for f in c.files if _is_boundary(f)
-        )
-        if b_files:
-            dep_count = len(c.internal_deps)
-            coupling_depths.append(dep_count / max(len(b_files), 1))
-
-    coupling_depth = statistics.mean(coupling_depths) if coupling_depths else 0.0
-
-    # 3. Cohesion index: fraction of boundary files sharing imports
-    #    Approximated by: how often do multiple boundary files appear
-    #    in the same commit?
-    multi_boundary_commits = sum(
-        1 for c in commits
-        if len(c.boundary_files if c.boundary_files else frozenset(
-            f for f in c.files if _is_boundary(f)
-        )) >= 2
+    return TensionResult(
+        breadth=b,
+        concentration=c,
+        churn=ch,
+        dispersion=d,
+        files_touched=files_touched,
+        total_changed=total_changed,
+        dirs_touched=len(dirs),
+        top_dirs=sorted(dirs),
+        w_breadth=w_breadth,
+        w_concentration=w_concentration,
+        w_churn=w_churn,
+        w_dispersion=w_dispersion,
     )
-    cohesion_index = multi_boundary_commits / len(commits) if commits else 0.0
 
-    # 4. Permeability: fraction of commits touching *only* boundary files
-    #    (no internal deps changed in same commit)
-    surface_only_commits = sum(
-        1 for c in commits
-        if c.files and not c.internal_deps
-    )
-    permeability = surface_only_commits / len(commits) if commits else 1.0
 
-    # 5. Surface area
-    surface_area = len(all_boundary)
+# ── trend analysis ───────────────────────────────────────────────────────
 
-    # 6. Surface stability: fraction of boundary files never modified
-    #    across the window
-    touched_boundary: set[str] = set()
-    for c in commits:
-        b_files = c.boundary_files if c.boundary_files else frozenset(
-            f for f in c.files if _is_boundary(f)
-        )
-        touched_boundary.update(b_files)
+def analyze_trend(results: Sequence[TensionResult]) -> Dict:
+    """Analyze a sequence of commit tension results for trends.
 
-    if all_boundary:
-        untouched = len(all_boundary - touched_boundary)
-        surface_stability = untouched / len(all_boundary)
+    Returns a dict with:
+      - mean_tension: average tension across commits
+      - stdev_tension: standard deviation
+      - direction: 'widening' | 'stable' | 'narrowing'
+      - consistency: 0–1 score (1 = very consistent)
+    """
+    if not results:
+        return {
+            "mean_tension": 0.0,
+            "stdev_tension": 0.0,
+            "direction": "stable",
+            "consistency": 1.0,
+            "count": 0,
+        }
+
+    tensions = [r.tension for r in results]
+    n = len(tensions)
+    mean_t = sum(tensions) / n
+
+    if n < 2:
+        return {
+            "mean_tension": round(mean_t, 4),
+            "stdev_tension": 0.0,
+            "direction": "stable",
+            "consistency": 1.0,
+            "count": n,
+        }
+
+    variance = sum((t - mean_t) ** 2 for t in tensions) / (n - 1)
+    stdev_t = math.sqrt(variance)
+
+    # Direction: compare first half mean vs second half mean
+    mid = n // 2
+    first_half = sum(tensions[:mid]) / mid
+    second_half = sum(tensions[mid:]) / (n - mid)
+    delta = second_half - first_half
+
+    if delta > 0.05:
+        direction = "widening"
+    elif delta < -0.05:
+        direction = "narrowing"
     else:
-        surface_stability = 1.0
+        direction = "stable"
 
-    # --- Composite score ---
-    # High tension = tight coupling at boundary = bad for API agility
-    #
-    # Components:
-    # - boundary_ratio (more surface = more tension points)
-    # - coupling_depth (deeper deps = higher tension)
-    # - cohesion_index (interlinked boundary = higher tension)
-    # - 1 - permeability (low permeability = high tension)
-    # - 1 - surface_stability (unstable surface = higher churn = higher tension)
+    # Consistency: low CV = high consistency
+    cv = _safe_div(stdev_t, mean_t, 0.0)
+    consistency = 1.0 - _clamp(cv / 2.0)
 
-    # Normalize coupling_depth to 0–1 (cap at 5.0)
-    coupling_norm = min(1.0, coupling_depth / 5.0)
-
-    tension_score = (
-        boundary_ratio * 0.20 +
-        coupling_norm * 0.25 +
-        cohesion_index * 0.15 +
-        (1.0 - permeability) * 0.25 +
-        (1.0 - surface_stability) * 0.15
-    )
-    tension_score = round(max(0.0, min(1.0, tension_score)), 4)
-    tension_class = classify_tension(tension_score)
-
-    # --- Time span ---
-    first_ts = commits[0].timestamp.timestamp()
-    last_ts = commits[-1].timestamp.timestamp()
-    span_hours = max((last_ts - first_ts) / 3600.0, 1.0 / 3600.0)
-
-    return SurfaceTensionResult(
-        window_commits=len(commits),
-        window_hours=round(span_hours, 2),
-        boundary_ratio=round(boundary_ratio, 4),
-        coupling_depth=round(coupling_depth, 4),
-        cohesion_index=round(cohesion_index, 4),
-        permeability=round(permeability, 4),
-        surface_area=surface_area,
-        surface_stability=round(surface_stability, 4),
-        tension_score=tension_score,
-        tension_class=tension_class,
-    )
+    return {
+        "mean_tension": round(mean_t, 4),
+        "stdev_tension": round(stdev_t, 4),
+        "direction": direction,
+        "consistency": round(consistency, 4),
+        "count": n,
+    }
 
 
-# ---------------------------------------------------------------------------
-# Reporting
-# ---------------------------------------------------------------------------
+# ── report formatting ────────────────────────────────────────────────────
 
-def surface_tension_report(result: SurfaceTensionResult) -> str:
-    """Human-readable summary of a surface tension analysis."""
+def tension_report(result: TensionResult) -> str:
+    """Format a single tension result as a human-readable report."""
     lines = [
-        f"Surface tension analysis ({result.window_commits} commits over {result.window_hours:.1f}h)",
-        f"  class:              {result.tension_class}",
-        f"  score:              {result.tension_score:.2f}",
-        f"  boundary ratio:     {result.boundary_ratio:.2%}",
-        f"  coupling depth:     {result.coupling_depth:.2f} deps/boundary file",
-        f"  cohesion index:     {result.cohesion_index:.2%}",
-        f"  permeability:       {result.permeability:.2%}",
-        f"  surface area:       {result.surface_area} boundary files",
-        f"  surface stability: {result.surface_stability:.2%}",
+        "Commit Surface Tension Report",
+        "─" * 40,
+        f"  Tension score:    {result.tension:.4f}",
+        f"  Verdict:          {result.verdict}",
+        "",
+        f"  Breadth:          {result.breadth:.4f}  ({result.files_touched} files)",
+        f"  Concentration:    {result.concentration:.4f}",
+        f"  Churn:            {result.churn:.4f}  ({result.total_changed} lines)",
+        f"  Dispersion:       {result.dispersion:.4f}  ({result.dirs_touched} dirs)",
+        "",
+        f"  Top dirs: {', '.join(result.top_dirs) if result.top_dirs else '(none)'}",
     ]
     return "\n".join(lines)
 
 
-# ---------------------------------------------------------------------------
-# Trend analysis
-# ---------------------------------------------------------------------------
-
-def surface_tension_trend(results: Sequence[SurfaceTensionResult]) -> SurfaceTensionTrend:
-    """Classify how surface tension scores evolve across a series of measurements."""
-    if not results:
-        return SurfaceTensionTrend(
-            direction="stable",
-            score_delta=0.0,
-            earliest_score=0.0,
-            latest_score=0.0,
-            sample_count=0,
-        )
-
-    scores = [r.tension_score for r in results]
-    earliest = scores[0]
-    latest = scores[-1]
-    delta = latest - earliest
-
-    if len(scores) < 2:
-        direction = "stable"
-    elif delta > 0.05:
-        direction = "increasing"
-    elif delta < -0.05:
-        direction = "decreasing"
-    else:
-        direction = "stable"
-
-    return SurfaceTensionTrend(
-        direction=direction,
-        score_delta=round(delta, 4),
-        earliest_score=earliest,
-        latest_score=latest,
-        sample_count=len(results),
-    )
+def trend_report(trend: Dict) -> str:
+    """Format a trend analysis as a human-readable report."""
+    lines = [
+        "Surface Tension Trend Report",
+        "─" * 40,
+        f"  Commits analyzed: {trend['count']}",
+        f"  Mean tension:     {trend['mean_tension']:.4f}",
+        f"  Std deviation:    {trend['stdev_tension']:.4f}",
+        f"  Direction:        {trend['direction']}",
+        f"  Consistency:      {trend['consistency']:.4f}",
+    ]
+    return "\n".join(lines)

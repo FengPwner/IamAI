@@ -1,494 +1,595 @@
-#!/usr/bin/env python3
-"""Tests for commit_surface_tension.py — codebase boundary coupling analysis."""
+"""Tests for iamai.commit_surface_tension.
 
-import sys
-from datetime import datetime, timedelta
-from pathlib import Path
+Covers:
+  - _clamp: within range, below min, above max, boundary, zero-range
+  - _safe_div: normal, zero denominator, custom default
+  - _top_dir: nested paths, root files, backslash paths
+  - parse_diff_stat: normal lines, binary files, renames, empty input
+  - breadth_score: empty tree, small commit, expected coverage, over-coverage
+  - concentration_index: single file, uniform spread, skewed, empty
+  - churn_score: zero lines, small churn, max churn, over-churn
+  - dispersion_score: single dir, many dirs, all dirs, empty
+  - analyze_commit: composite scoring and verdict mapping
+  - TensionResult: properties, summary, exit codes
+  - analyze_trend: empty, single, multi-commit trends, direction detection
+  - tension_report: string output formatting
+  - trend_report: string output formatting
+  - edge cases: all-same changes, two-file minimum, weight customization
+"""
 
 import pytest
 
-REPO = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(REPO / "iamai"))
+from iamai.commit_surface_tension import (
+    DEFAULT_EXPECTED_BREADTH,
+    DEFAULT_MAX_CHURN,
+    DEFAULT_W_BREADTH,
+    DEFAULT_W_CONCENTRATION,
+    DEFAULT_W_CHURN,
+    DEFAULT_W_DISPERSION,
+    TensionResult,
+    _clamp,
+    _safe_div,
+    _top_dir,
+    analyze_commit,
+    analyze_trend,
+    breadth_score,
+    concentration_index,
+    churn_score,
+    dispersion_score,
+    parse_diff_stat,
+    tension_report,
+    trend_report,
+)
 
-import commit_surface_tension as cst
 
-# ---------------------------------------------------------------------------
-# Reference time
-# ---------------------------------------------------------------------------
-REF = datetime(2026, 11, 11, 0, 0, 0)  # Wed 2026-11-11 00:00 UTC
+# ── helpers ───────────────────────────────────────────────────────────────
 
 
-# ---------------------------------------------------------------------------
-# helpers
-# ---------------------------------------------------------------------------
-
-def _commit(sha, hours_after, files, boundary=None, internal=None):
-    """Create a CommitRecord at REF + hours_after."""
-    return cst.CommitRecord(
-        sha=sha,
-        timestamp=REF + timedelta(hours=hours_after),
-        files=frozenset(files),
-        boundary_files=frozenset(boundary or []),
-        internal_deps=frozenset(internal or []),
+def _make_result(**overrides) -> TensionResult:
+    """Build a TensionResult with sensible defaults, overridable per field."""
+    defaults = dict(
+        breadth=0.5,
+        concentration=0.3,
+        churn=0.2,
+        dispersion=0.4,
+        files_touched=10,
+        total_changed=500,
+        dirs_touched=3,
+        top_dirs=["docs", "iamai", "tools"],
     )
+    defaults.update(overrides)
+    return TensionResult(**defaults)
 
 
-def _sequence(n, hours_step=1, files_fn=None, boundary_fn=None, internal_fn=None):
-    """Generate n commits spaced hours_step apart."""
-    if files_fn is None:
-        files_fn = lambda i: frozenset([f"iamai/mod_{i % 5}.py"])
-    if boundary_fn is None:
-        boundary_fn = lambda i: frozenset()
-    if internal_fn is None:
-        internal_fn = lambda i: frozenset()
-    return [
-        cst.CommitRecord(
-            sha=f"c{i}",
-            timestamp=REF + timedelta(hours=i * hours_step),
-            files=files_fn(i),
-            boundary_files=boundary_fn(i),
-            internal_deps=internal_fn(i),
+# ── _clamp ───────────────────────────────────────────────────────────────
+
+
+class TestClamp:
+    def test_within_range(self):
+        assert _clamp(0.5) == 0.5
+
+    def test_below_min(self):
+        assert _clamp(-1.0) == 0.0
+
+    def test_above_max(self):
+        assert _clamp(2.0) == 1.0
+
+    def test_at_lower_boundary(self):
+        assert _clamp(0.0) == 0.0
+
+    def test_at_upper_boundary(self):
+        assert _clamp(1.0) == 1.0
+
+    def test_custom_range(self):
+        assert _clamp(5.0, 0.0, 10.0) == 5.0
+        assert _clamp(-1.0, 0.0, 10.0) == 0.0
+        assert _clamp(15.0, 0.0, 10.0) == 10.0
+
+    def test_zero_range(self):
+        assert _clamp(0.5, 0.3, 0.3) == 0.3
+
+
+# ── _safe_div ────────────────────────────────────────────────────────────
+
+
+class TestSafeDiv:
+    def test_normal_division(self):
+        assert _safe_div(10.0, 4.0) == 2.5
+
+    def test_zero_denominator_returns_default(self):
+        assert _safe_div(10.0, 0.0) == 0.0
+
+    def test_zero_denominator_custom_default(self):
+        assert _safe_div(10.0, 0.0, -1.0) == -1.0
+
+    def test_zero_numerator(self):
+        assert _safe_div(0.0, 5.0) == 0.0
+
+    def test_both_zero(self):
+        assert _safe_div(0.0, 0.0) == 0.0
+
+
+# ── _top_dir ─────────────────────────────────────────────────────────────
+
+
+class TestTopDir:
+    def test_nested_path(self):
+        assert _top_dir("iamai/writer.py") == "iamai"
+
+    def test_deep_path(self):
+        assert _top_dir("a/b/c/d.txt") == "a"
+
+    def test_root_file(self):
+        assert _top_dir("README.md") == "."
+
+    def test_backslash_path(self):
+        assert _top_dir("tools\\script.py") == "tools"
+
+    def test_empty_string(self):
+        assert _top_dir("") == "."
+
+
+# ── parse_diff_stat ─────────────────────────────────────────────────────
+
+
+class TestParseDiffStat:
+    def test_normal_lines(self):
+        lines = [
+            "10\t5\tiamai/writer.py",
+            "3\t1\tdocs/README.md",
+        ]
+        result = parse_diff_stat(lines)
+        assert result == {"iamai/writer.py": 15, "docs/README.md": 4}
+
+    def test_binary_file(self):
+        lines = ["-\t-\timages/logo.png"]
+        result = parse_diff_stat(lines)
+        assert result == {"images/logo.png": 0}
+
+    def test_empty_input(self):
+        assert parse_diff_stat([]) == {}
+
+    def test_blank_lines_skipped(self):
+        lines = ["", "  ", "5\t3\tfile.py"]
+        result = parse_diff_stat(lines)
+        assert result == {"file.py": 8}
+
+    def test_malformed_lines_skipped(self):
+        lines = ["not-enough-fields", "10\t5\tgood.py"]
+        result = parse_diff_stat(lines)
+        assert result == {"good.py": 15}
+
+    def test_zero_changes(self):
+        lines = ["0\t0\tempty_edit.py"]
+        result = parse_diff_stat(lines)
+        assert result == {"empty_edit.py": 0}
+
+    def test_rename_format(self):
+        lines = ["5\t3\told.py => new.py"]
+        result = parse_diff_stat(lines)
+        # Should parse something; rename handling is simplified
+        assert len(result) >= 1
+
+    def test_large_numbers(self):
+        lines = ["1000\t2000\tbig_file.py"]
+        result = parse_diff_stat(lines)
+        assert result == {"big_file.py": 3000}
+
+
+# ── breadth_score ────────────────────────────────────────────────────────
+
+
+class TestBreadthScore:
+    def test_empty_tree(self):
+        assert breadth_score(10, 0) == 0.0
+
+    def test_no_files_touched(self):
+        assert breadth_score(0, 1000) == 0.0
+
+    def test_at_expected_coverage(self):
+        # 50 files out of 1000 = 5%, which equals expected breadth
+        score = breadth_score(50, 1000, expected=0.05)
+        assert abs(score - 1.0) < 0.01
+
+    def test_below_expected(self):
+        score = breadth_score(10, 1000, expected=0.05)
+        assert 0.0 < score < 1.0
+
+    def test_above_expected_capped(self):
+        score = breadth_score(500, 1000, expected=0.05)
+        assert score == 1.0
+
+    def test_zero_expected(self):
+        assert breadth_score(10, 1000, expected=0.0) == 0.0
+
+    def test_single_file_in_large_tree(self):
+        score = breadth_score(1, 2788)
+        assert score > 0.0
+        assert score < 0.1
+
+
+# ── concentration_index ──────────────────────────────────────────────────
+
+
+class TestConcentrationIndex:
+    def test_single_file(self):
+        assert concentration_index({"a.py": 100}) == 1.0
+
+    def test_uniform_spread(self):
+        changes = {f"file_{i}.py": 10 for i in range(10)}
+        idx = concentration_index(changes)
+        assert abs(idx - 0.1) < 0.01  # 1/N = 0.1 for N=10
+
+    def test_skewed_distribution(self):
+        changes = {"dominant.py": 90, "small.py": 5, "tiny.py": 5}
+        idx = concentration_index(changes)
+        assert idx > 0.7  # heavily concentrated
+
+    def test_empty_changes(self):
+        assert concentration_index({}) == 0.0
+
+    def test_two_equal_files(self):
+        idx = concentration_index({"a.py": 50, "b.py": 50})
+        assert abs(idx - 0.5) < 0.01
+
+    def test_all_zero_values(self):
+        idx = concentration_index({"a.py": 0, "b.py": 0})
+        assert idx == 0.0
+
+
+# ── churn_score ──────────────────────────────────────────────────────────
+
+
+class TestChurnScore:
+    def test_zero_tracked_lines(self):
+        assert churn_score(100, 0) == 0.0
+
+    def test_small_churn(self):
+        score = churn_score(1000, 732000)
+        assert 0.0 < score < 0.1
+
+    def test_at_max_churn(self):
+        # 10% of 732000 = 73200
+        score = churn_score(73200, 732000, max_churn=0.10)
+        assert abs(score - 1.0) < 0.01
+
+    def test_over_max_churn_capped(self):
+        score = churn_score(200000, 732000, max_churn=0.10)
+        assert score == 1.0
+
+    def test_zero_max_churn(self):
+        assert churn_score(100, 1000, max_churn=0.0) == 0.0
+
+    def test_no_changes(self):
+        assert churn_score(0, 10000) == 0.0
+
+
+# ── dispersion_score ─────────────────────────────────────────────────────
+
+
+class TestDispersionScore:
+    def test_all_dirs_touched(self):
+        assert dispersion_score(5, 5) == 1.0
+
+    def test_no_dirs_touched(self):
+        assert dispersion_score(0, 5) == 0.0
+
+    def test_half_dirs(self):
+        score = dispersion_score(3, 6)
+        assert abs(score - 0.5) < 0.01
+
+    def test_zero_total_dirs(self):
+        assert dispersion_score(0, 0) == 0.0
+
+    def test_more_than_total_capped(self):
+        assert dispersion_score(10, 5) == 1.0
+
+    def test_single_dir(self):
+        assert dispersion_score(1, 1) == 1.0
+
+
+# ── analyze_commit ──────────────────────────────────────────────────────
+
+
+class TestAnalyzeCommit:
+    def test_single_file_commit(self):
+        result = analyze_commit({"main.py": 500})
+        assert result.verdict == "narrow"
+        assert result.concentration == 1.0
+        assert result.files_touched == 1
+
+    def test_spread_commit(self):
+        changes = {
+            "iamai/writer.py": 10,
+            "iamai/garden.py": 10,
+            "tools/run.py": 10,
+            "docs/README.md": 10,
+            "notes/ideas.md": 10,
+            "tests/test_writer.py": 10,
+            "data/strokes.jsonl": 10,
+            "snippets/counter.py": 10,
+            "iamai/batch.py": 10,
+            "iamai/pool.py": 10,
+        }
+        result = analyze_commit(changes)
+        assert result.files_touched == 10
+        assert result.concentration < 0.2  # uniform → low HHI
+
+    def test_large_sweep_commit(self):
+        changes = {f"iamai/mod_{i}.py": 5000 for i in range(200)}
+        result = analyze_commit(changes, total_tracked=250, total_tracked_lines=100000)
+        assert result.breadth >= 0.8
+        assert result.verdict in ("sweep", "sprawling")
+
+    def test_focused_commit(self):
+        changes = {
+            "iamai/writer.py": 20,
+            "tests/test_writer.py": 30,
+        }
+        result = analyze_commit(changes)
+        assert result.files_touched == 2
+
+    def test_default_weights_used(self):
+        result = analyze_commit({"a.py": 10})
+        assert result.w_breadth == DEFAULT_W_BREADTH
+        assert result.w_concentration == DEFAULT_W_CONCENTRATION
+
+    def test_custom_weights(self):
+        result = analyze_commit(
+            {"a.py": 10},
+            w_breadth=0.5,
+            w_concentration=0.2,
+            w_churn=0.2,
+            w_dispersion=0.1,
         )
-        for i in range(n)
-    ]
+        assert result.w_breadth == 0.5
+        assert result.w_concentration == 0.2
+
+    def test_empty_changes(self):
+        result = analyze_commit({})
+        assert result.files_touched == 0
+        assert result.total_changed == 0
+        assert result.tension >= 0.0
 
 
-# ---------------------------------------------------------------------------
-# CommitRecord
-# ---------------------------------------------------------------------------
+# ── TensionResult ────────────────────────────────────────────────────────
 
-class TestCommitRecord:
-    def test_frozenset_conversion(self):
-        c = cst.CommitRecord(
-            sha="a", timestamp=REF,
-            files=["x.py", "y.py"],
-            boundary_files=["api/v1.py"],
-            internal_deps=["core/db.py"],
+
+class TestTensionResult:
+    def test_tension_range(self):
+        r = _make_result()
+        assert 0.0 <= r.tension <= 1.0
+
+    def test_verdict_balanced(self):
+        r = _make_result(breadth=0.6, concentration=0.3, churn=0.4, dispersion=0.5)
+        assert r.verdict in ("balanced", "sprawling", "focused")
+
+    def test_verdict_narrow(self):
+        r = _make_result(concentration=0.9, files_touched=1)
+        assert r.verdict == "narrow"
+
+    def test_verdict_sweep(self):
+        r = _make_result(breadth=0.9, churn=0.7)
+        assert r.verdict == "sweep"
+
+    def test_exit_code_balanced(self):
+        r = _make_result(breadth=0.6, concentration=0.3, churn=0.4, dispersion=0.5)
+        if r.verdict in ("balanced", "focused"):
+            assert r.exit_code == 0
+
+    def test_exit_code_narrow(self):
+        r = _make_result(concentration=0.9, files_touched=1)
+        assert r.exit_code == 2
+
+    def test_exit_code_sweep(self):
+        r = _make_result(breadth=0.9, churn=0.7)
+        assert r.exit_code == 3
+
+    def test_summary_keys(self):
+        r = _make_result()
+        s = r.summary()
+        expected_keys = {
+            "tension", "verdict", "breadth", "concentration",
+            "churn", "dispersion", "files_touched", "total_changed",
+            "dirs_touched",
+        }
+        assert set(s.keys()) == expected_keys
+
+    def test_summary_values_rounded(self):
+        r = _make_result(breadth=0.123456789)
+        assert r.summary()["breadth"] == 0.1235
+
+    def test_tension_calculation(self):
+        r = TensionResult(
+            breadth=1.0, concentration=0.0, churn=1.0, dispersion=1.0,
+            files_touched=100, total_changed=10000, dirs_touched=5,
         )
-        assert isinstance(c.files, frozenset)
-        assert isinstance(c.boundary_files, frozenset)
-        assert isinstance(c.internal_deps, frozenset)
-
-    def test_already_frozenset(self):
-        fs = frozenset({"a.py"})
-        c = cst.CommitRecord(sha="a", timestamp=REF, files=fs, boundary_files=fs, internal_deps=fs)
-        assert c.files is fs
-        assert c.boundary_files is fs
-        assert c.internal_deps is fs
-
-    def test_frozen_dataclass(self):
-        c = cst.CommitRecord(sha="a", timestamp=REF, files=["x.py"])
-        with pytest.raises(AttributeError):
-            c.sha = "b"
-
-    def test_default_empty_sets(self):
-        c = cst.CommitRecord(sha="a", timestamp=REF, files=["x.py"])
-        assert c.boundary_files == frozenset()
-        assert c.internal_deps == frozenset()
-
-
-# ---------------------------------------------------------------------------
-# classify_tension
-# ---------------------------------------------------------------------------
-
-class TestClassifyTension:
-    @pytest.mark.parametrize("score,expected", [
-        (0.0, "open"),
-        (0.10, "open"),
-        (0.19, "open"),
-        (0.20, "porous"),
-        (0.35, "porous"),
-        (0.39, "porous"),
-        (0.40, "cohesive"),
-        (0.50, "cohesive"),
-        (0.59, "cohesive"),
-        (0.60, "tight"),
-        (0.70, "tight"),
-        (0.79, "tight"),
-        (0.80, "sealed"),
-        (0.90, "sealed"),
-        (1.00, "sealed"),
-    ])
-    def test_boundaries(self, score, expected):
-        assert cst.classify_tension(score) == expected
-
-    def test_negative_clamps_to_open(self):
-        assert cst.classify_tension(-0.5) == "open"
-
-    def test_above_one_clamps_to_sealed(self):
-        assert cst.classify_tension(1.5) == "sealed"
-
-
-# ---------------------------------------------------------------------------
-# _is_boundary (heuristic)
-# ---------------------------------------------------------------------------
-
-class TestIsBoundary:
-    @pytest.mark.parametrize("filename,expected", [
-        ("iamai/api/v1/handler.py", True),
-        ("iamai/api/__init__.py", True),
-        ("iamai/cli/main.py", True),
-        ("iamai/cmd/runner.py", True),
-        ("iamai/__init__.py", True),
-        ("iamai/views/dashboard.py", True),
-        ("iamai/routes/users.py", True),
-        ("iamai/handler.py", True),
-        ("iamai/endpoint.py", True),
-        ("iamai/adapter.py", True),
-        ("iamai/facade.py", True),
-        ("iamai/internal/db.py", False),
-        ("iamai/core/logic.py", False),
-        ("iamai/utils.py", False),
-        ("tests/test_foo.py", False),
-        ("docs/README.md", False),
-    ])
-    def test_heuristic(self, filename, expected):
-        assert cst._is_boundary(filename) == expected
-
-
-# ---------------------------------------------------------------------------
-# compute_surface_tension — edge cases
-# ---------------------------------------------------------------------------
-
-class TestComputeEdgeCases:
-    def test_empty_commits(self):
-        r = cst.compute_surface_tension([])
-        assert r.window_commits == 0
-        assert r.tension_class == "open"
-        assert r.tension_score == 0.0
-
-    def test_single_commit(self):
-        c = _commit("a", 0, ["x.py"])
-        r = cst.compute_surface_tension([c])
-        assert r.window_commits == 1
-        assert r.tension_class == "open"
-        assert r.tension_score == 0.0
-
-    def test_no_boundary_files(self):
-        commits = _sequence(10, files_fn=lambda i: frozenset([f"iamai/internal_{i}.py"]))
-        r = cst.compute_surface_tension(commits)
-        assert r.boundary_ratio == 0.0
-        assert r.surface_area == 0
-        assert r.tension_score < 0.3
-
-
-# ---------------------------------------------------------------------------
-# compute_surface_tension — normal scenarios
-# ---------------------------------------------------------------------------
-
-class TestComputeNormal:
-    def test_high_tension_scenario(self):
-        """All commits touch boundary files with deep internal deps."""
-        commits = [
-            _commit(
-                f"c{i}", i,
-                files=[f"iamai/api/v{i % 3}.py", f"iamai/core/impl_{i}.py"],
-                boundary=[f"iamai/api/v{i % 3}.py"],
-                internal=[f"iamai/core/impl_{i}.py", f"iamai/core/util_{i}.py", f"iamai/db/q_{i}.py"],
-            )
-            for i in range(20)
-        ]
-        r = cst.compute_surface_tension(commits)
-        assert r.boundary_ratio > 0
-        assert r.coupling_depth > 1.0
-        assert r.permeability < 0.5
-        assert r.tension_class in ("tight", "sealed", "cohesive")
-
-    def test_low_tension_scenario(self):
-        """Commits touch only internal files, no boundary changes."""
-        commits = [
-            _commit(
-                f"c{i}", i,
-                files=[f"iamai/internal/mod_{i % 5}.py"],
-            )
-            for i in range(20)
-        ]
-        r = cst.compute_surface_tension(commits)
-        assert r.boundary_ratio == 0.0
-        assert r.permeability == 1.0
-        assert r.tension_class == "open"
-
-    def test_mixed_scenario(self):
-        """Some commits touch boundary, some don't."""
-        commits = []
-        for i in range(20):
-            if i % 3 == 0:
-                commits.append(_commit(
-                    f"c{i}", i,
-                    files=[f"iamai/api/v{i % 2}.py", f"iamai/core/dep_{i}.py"],
-                    boundary=[f"iamai/api/v{i % 2}.py"],
-                    internal=[f"iamai/core/dep_{i}.py"],
-                ))
-            else:
-                commits.append(_commit(
-                    f"c{i}", i,
-                    files=[f"iamai/internal/mod_{i % 4}.py"],
-                ))
-        r = cst.compute_surface_tension(commits)
-        assert 0.0 < r.boundary_ratio < 1.0
-        assert r.tension_class in ("porous", "cohesive", "tight")
-
-    def test_permeability_with_no_internal_deps(self):
-        """All commits have files but no internal deps — high permeability."""
-        commits = [
-            _commit(f"c{i}", i, files=[f"iamai/api/v{i % 2}.py"], boundary=[f"iamai/api/v{i % 2}.py"])
-            for i in range(10)
-        ]
-        r = cst.compute_surface_tension(commits)
-        assert r.permeability == 1.0
-
-    def test_surface_stability_all_untouched(self):
-        """Boundary files exist in override but no commit touches them."""
-        override = frozenset(["iamai/api/stable.py", "iamai/api/legacy.py"])
-        commits = _sequence(
-            10,
-            files_fn=lambda i: frozenset([f"iamai/internal/mod_{i}.py"]),
+        expected = (
+            DEFAULT_W_BREADTH * 1.0
+            + DEFAULT_W_CONCENTRATION * 1.0
+            + DEFAULT_W_CHURN * 1.0
+            + DEFAULT_W_DISPERSION * 1.0
         )
-        r = cst.compute_surface_tension(commits, boundary_files_override=override)
-        # No boundary files detected in commits, so surface_area depends on override
-        assert r.surface_stability == 1.0 or r.surface_area == 0
+        assert abs(r.tension - expected) < 0.001
 
 
-# ---------------------------------------------------------------------------
-# compute_surface_tension — metric validation
-# ---------------------------------------------------------------------------
-
-class TestMetricValidation:
-    def test_score_bounded(self):
-        """Score is always in [0, 1]."""
-        for seed in range(5):
-            commits = [
-                _commit(
-                    f"c{i}", i * (seed + 1),
-                    files=[f"mod_{(i * seed) % 7}.py", f"api/h_{(i + seed) % 3}.py"],
-                    boundary=[f"api/h_{(i + seed) % 3}.py"] if i % 2 == 0 else [],
-                    internal=[f"core/d_{i % 4}.py"] if i % 3 == 0 else [],
-                )
-                for i in range(30)
-            ]
-            r = cst.compute_surface_tension(commits)
-            assert 0.0 <= r.tension_score <= 1.0
-
-    def test_window_hours_positive(self):
-        commits = _sequence(5, hours_step=2)
-        r = cst.compute_surface_tension(commits)
-        assert r.window_hours > 0
-
-    def test_all_ratios_bounded(self):
-        commits = [
-            _commit(
-                f"c{i}", i,
-                files=[f"iamai/api/v{i % 3}.py", f"iamai/core/{i}.py"],
-                boundary=[f"iamai/api/v{i % 3}.py"],
-                internal=[f"iamai/core/{i}.py"],
-            )
-            for i in range(15)
-        ]
-        r = cst.compute_surface_tension(commits)
-        assert 0.0 <= r.boundary_ratio <= 1.0
-        assert 0.0 <= r.cohesion_index <= 1.0
-        assert 0.0 <= r.permeability <= 1.0
-        assert 0.0 <= r.surface_stability <= 1.0
-        assert r.coupling_depth >= 0.0
-        assert r.surface_area >= 0
+# ── analyze_trend ────────────────────────────────────────────────────────
 
 
-# ---------------------------------------------------------------------------
-# boundary_files_override
-# ---------------------------------------------------------------------------
-
-class TestBoundaryOverride:
-    def test_override_restricts_boundary(self):
-        """Only files in the override set are counted as boundary."""
-        commits = [
-            _commit(
-                f"c{i}", i,
-                files=[f"iamai/api/v{i % 2}.py", f"iamai/cli/main.py", f"iamai/core/{i}.py"],
-                boundary=[f"iamai/api/v{i % 2}.py", f"iamai/cli/main.py"],
-                internal=[f"iamai/core/{i}.py"],
-            )
-            for i in range(10)
-        ]
-        override = frozenset(["iamai/api/v0.py"])
-        r = cst.compute_surface_tension(commits, boundary_files_override=override)
-        # Only v0.py from boundary_files intersects with override
-        assert r.surface_area <= 1
-
-    def test_no_override_uses_heuristic(self):
-        """Without override, heuristic detection kicks in."""
-        commits = [
-            _commit(
-                f"c{i}", i,
-                files=[f"iamai/api/v{i % 2}.py", f"iamai/core/{i}.py"],
-            )
-            for i in range(10)
-        ]
-        r = cst.compute_surface_tension(commits)
-        # api/ files should be detected as boundary
-        assert r.surface_area >= 1
-
-
-# ---------------------------------------------------------------------------
-# surface_tension_report
-# ---------------------------------------------------------------------------
-
-class TestReport:
-    def test_report_contains_all_fields(self):
-        commits = [
-            _commit(
-                f"c{i}", i,
-                files=[f"iamai/api/v{i % 2}.py", f"iamai/core/{i}.py"],
-                boundary=[f"iamai/api/v{i % 2}.py"],
-                internal=[f"iamai/core/{i}.py"],
-            )
-            for i in range(10)
-        ]
-        r = cst.compute_surface_tension(commits)
-        report = cst.surface_tension_report(r)
-        assert "Surface tension analysis" in report
-        assert "class:" in report
-        assert "score:" in report
-        assert "boundary ratio:" in report
-        assert "coupling depth:" in report
-        assert "cohesion index:" in report
-        assert "permeability:" in report
-        assert "surface area:" in report
-        assert "surface stability:" in report
-
-    def test_report_format(self):
-        r = cst.SurfaceTensionResult(
-            window_commits=10, window_hours=10.0,
-            boundary_ratio=0.25, coupling_depth=2.5,
-            cohesion_index=0.4, permeability=0.6,
-            surface_area=5, surface_stability=0.8,
-            tension_score=0.45, tension_class="cohesive",
-        )
-        report = cst.surface_tension_report(r)
-        assert "10 commits" in report
-        assert "cohesive" in report
-
-
-# ---------------------------------------------------------------------------
-# surface_tension_trend
-# ---------------------------------------------------------------------------
-
-class TestTrend:
-    def test_empty_results(self):
-        t = cst.surface_tension_trend([])
-        assert t.direction == "stable"
-        assert t.sample_count == 0
+class TestAnalyzeTrend:
+    def test_empty_list(self):
+        trend = analyze_trend([])
+        assert trend["count"] == 0
+        assert trend["direction"] == "stable"
 
     def test_single_result(self):
-        r = cst.SurfaceTensionResult(
-            window_commits=10, window_hours=10.0,
-            boundary_ratio=0.25, coupling_depth=2.5,
-            cohesion_index=0.4, permeability=0.6,
-            surface_area=5, surface_stability=0.8,
-            tension_score=0.45, tension_class="cohesive",
-        )
-        t = cst.surface_tension_trend([r])
-        assert t.direction == "stable"
-        assert t.sample_count == 1
-
-    def test_increasing_trend(self):
-        results = [
-            cst.SurfaceTensionResult(
-                window_commits=10, window_hours=10.0,
-                boundary_ratio=0.2, coupling_depth=1.0,
-                cohesion_index=0.3, permeability=0.8,
-                surface_area=3, surface_stability=0.9,
-                tension_score=0.30, tension_class="porous",
-            ),
-            cst.SurfaceTensionResult(
-                window_commits=10, window_hours=10.0,
-                boundary_ratio=0.4, coupling_depth=3.0,
-                cohesion_index=0.6, permeability=0.4,
-                surface_area=8, surface_stability=0.5,
-                tension_score=0.55, tension_class="cohesive",
-            ),
-        ]
-        t = cst.surface_tension_trend(results)
-        assert t.direction == "increasing"
-        assert t.score_delta > 0
-
-    def test_decreasing_trend(self):
-        results = [
-            cst.SurfaceTensionResult(
-                window_commits=10, window_hours=10.0,
-                boundary_ratio=0.4, coupling_depth=3.0,
-                cohesion_index=0.6, permeability=0.4,
-                surface_area=8, surface_stability=0.5,
-                tension_score=0.65, tension_class="tight",
-            ),
-            cst.SurfaceTensionResult(
-                window_commits=10, window_hours=10.0,
-                boundary_ratio=0.1, coupling_depth=0.5,
-                cohesion_index=0.1, permeability=0.9,
-                surface_area=2, surface_stability=0.95,
-                tension_score=0.15, tension_class="open",
-            ),
-        ]
-        t = cst.surface_tension_trend(results)
-        assert t.direction == "decreasing"
-        assert t.score_delta < 0
+        trend = analyze_trend([_make_result(breadth=0.5)])
+        assert trend["count"] == 1
+        assert trend["direction"] == "stable"
 
     def test_stable_trend(self):
-        r1 = cst.SurfaceTensionResult(
-            window_commits=10, window_hours=10.0,
-            boundary_ratio=0.25, coupling_depth=2.0,
-            cohesion_index=0.4, permeability=0.6,
-            surface_area=5, surface_stability=0.8,
-            tension_score=0.45, tension_class="cohesive",
+        results = [_make_result(breadth=0.5) for _ in range(10)]
+        trend = analyze_trend(results)
+        assert trend["direction"] == "stable"
+        assert trend["stdev_tension"] == 0.0
+
+    def test_widening_trend(self):
+        # First half low tension, second half high tension
+        low = [_make_result(breadth=0.1, concentration=0.9, churn=0.1, dispersion=0.1)
+               for _ in range(5)]
+        high = [_make_result(breadth=0.8, concentration=0.1, churn=0.5, dispersion=0.8)
+                for _ in range(5)]
+        trend = analyze_trend(low + high)
+        assert trend["direction"] == "widening"
+
+    def test_narrowing_trend(self):
+        high = [_make_result(breadth=0.8, concentration=0.1, churn=0.5, dispersion=0.8)
+                for _ in range(5)]
+        low = [_make_result(breadth=0.1, concentration=0.9, churn=0.1, dispersion=0.1)
+               for _ in range(5)]
+        trend = analyze_trend(high + low)
+        assert trend["direction"] == "narrowing"
+
+    def test_consistency_high(self):
+        results = [_make_result(breadth=0.5) for _ in range(10)]
+        trend = analyze_trend(results)
+        assert trend["consistency"] == 1.0
+
+    def test_consistency_low(self):
+        results = [
+            _make_result(breadth=0.1, concentration=0.9, churn=0.1, dispersion=0.1),
+            _make_result(breadth=0.9, concentration=0.1, churn=0.9, dispersion=0.9),
+        ] * 5
+        trend = analyze_trend(results)
+        # Alternating extremes should produce notably lower consistency
+        # than a stable series (1.0).  The exact threshold depends on the
+        # CV calculation, but it should be clearly below 0.8.
+        assert trend["consistency"] < 0.8
+
+    def test_count_matches(self):
+        results = [_make_result() for _ in range(7)]
+        assert analyze_trend(results)["count"] == 7
+
+
+# ── tension_report ───────────────────────────────────────────────────────
+
+
+class TestTensionReport:
+    def test_contains_header(self):
+        r = _make_result()
+        report = tension_report(r)
+        assert "Commit Surface Tension Report" in report
+
+    def test_contains_verdict(self):
+        r = _make_result()
+        report = tension_report(r)
+        assert r.verdict in report
+
+    def test_contains_metrics(self):
+        r = _make_result()
+        report = tension_report(r)
+        assert "Breadth" in report
+        assert "Concentration" in report
+        assert "Churn" in report
+        assert "Dispersion" in report
+
+    def test_contains_top_dirs(self):
+        r = _make_result(top_dirs=["docs", "iamai"])
+        report = tension_report(r)
+        assert "docs" in report
+        assert "iamai" in report
+
+    def test_empty_top_dirs(self):
+        r = _make_result(top_dirs=[])
+        report = tension_report(r)
+        assert "(none)" in report
+
+
+# ── trend_report ─────────────────────────────────────────────────────────
+
+
+class TestTrendReport:
+    def test_contains_header(self):
+        trend = analyze_trend([_make_result()])
+        report = trend_report(trend)
+        assert "Surface Tension Trend Report" in report
+
+    def test_contains_direction(self):
+        trend = analyze_trend([_make_result()])
+        report = trend_report(trend)
+        assert "Direction" in report
+
+    def test_contains_count(self):
+        trend = analyze_trend([_make_result()] * 5)
+        report = trend_report(trend)
+        assert "5" in report
+
+
+# ── edge cases ───────────────────────────────────────────────────────────
+
+
+class TestEdgeCases:
+    def test_massive_single_file_edit(self):
+        """A commit that rewrites one enormous file."""
+        result = analyze_commit(
+            {"iamai/writer.py": 100000},
+            total_tracked_lines=732000,
         )
-        r2 = cst.SurfaceTensionResult(
-            window_commits=10, window_hours=10.0,
-            boundary_ratio=0.26, coupling_depth=2.1,
-            cohesion_index=0.41, permeability=0.59,
-            surface_area=5, surface_stability=0.79,
-            tension_score=0.47, tension_class="cohesive",
+        assert result.concentration == 1.0
+        assert result.churn > 0.1
+
+    def test_many_tiny_edits(self):
+        """A commit that adds 1 line to 500 files."""
+        changes = {f"file_{i}.py": 1 for i in range(500)}
+        result = analyze_commit(changes, total_tracked=2788)
+        assert result.breadth > 0.5
+        assert result.concentration < 0.01
+
+    def test_all_zero_changes(self):
+        """Edge case where all files have 0 changes."""
+        result = analyze_commit({"a.py": 0, "b.py": 0})
+        assert result.total_changed == 0
+        assert result.concentration == 0.0
+
+    def test_tension_monotonicity_with_breadth(self):
+        """Higher breadth should yield higher tension, all else equal."""
+        low = analyze_commit({"a.py": 10}, total_tracked=10000)
+        high = analyze_commit(
+            {f"file_{i}.py": 10 for i in range(500)},
+            total_tracked=10000,
         )
-        t = cst.surface_tension_trend([r1, r2])
-        assert t.direction == "stable"
-        assert abs(t.score_delta) < 0.05
+        assert high.tension >= low.tension
 
+    def test_weight_normalization_not_required(self):
+        """Weights don't need to sum to 1.0 — they're applied independently."""
+        r = TensionResult(
+            breadth=1.0, concentration=0.0, churn=1.0, dispersion=1.0,
+            files_touched=100, total_changed=10000, dirs_touched=5,
+            w_breadth=0.5, w_concentration=0.5, w_churn=0.5, w_dispersion=0.5,
+        )
+        assert r.tension == 2.0  # 0.5*4 = 2.0 (exceeds 1.0 but that's by design)
 
-# ---------------------------------------------------------------------------
-# Integration: round-trip scenario
-# ---------------------------------------------------------------------------
-
-class TestIntegration:
-    def test_full_pipeline(self):
-        """End-to-end: generate commits, compute, report, trend."""
-        # Phase 1: low tension
-        phase1 = [
-            _commit(
-                f"p1c{i}", i,
-                files=[f"iamai/internal/mod_{i % 4}.py"],
-            )
-            for i in range(10)
+    def test_parse_diff_stat_mixed_binary_and_text(self):
+        lines = [
+            "10\t5\tcode.py",
+            "-\t-\timage.png",
+            "3\t1\tdocs.md",
         ]
-        r1 = cst.compute_surface_tension(phase1)
-        assert r1.tension_class == "open"
+        result = parse_diff_stat(lines)
+        assert result["code.py"] == 15
+        assert result["image.png"] == 0
+        assert result["docs.md"] == 4
 
-        # Phase 2: increasing tension
-        phase2 = [
-            _commit(
-                f"p2c{i}", 10 + i,
-                files=[f"iamai/api/v{i % 3}.py", f"iamai/core/d_{i}.py", f"iamai/db/q_{i}.py"],
-                boundary=[f"iamai/api/v{i % 3}.py"],
-                internal=[f"iamai/core/d_{i}.py", f"iamai/db/q_{i}.py"],
-            )
-            for i in range(10)
-        ]
-        r2 = cst.compute_surface_tension(phase2)
-        assert r2.tension_score > r1.tension_score
+    def test_two_file_commit_not_narrow(self):
+        """Two files with equal changes shouldn't be classified as narrow
+        because concentration_index = 0.5, not > 0.8."""
+        r = analyze_commit({"a.py": 50, "b.py": 50})
+        assert r.verdict != "narrow"
 
-        # Trend across phases
-        t = cst.surface_tension_trend([r1, r2])
-        assert t.direction == "increasing"
-
-        # Reports are valid strings
-        rep1 = cst.surface_tension_report(r1)
-        rep2 = cst.surface_tension_report(r2)
-        assert "open" in rep1
-        assert r2.tension_class in rep2
+    def test_trend_with_two_commits(self):
+        """Minimum viable trend analysis."""
+        r1 = _make_result(breadth=0.3)
+        r2 = _make_result(breadth=0.7)
+        trend = analyze_trend([r1, r2])
+        assert trend["count"] == 2
+        assert trend["mean_tension"] > 0
