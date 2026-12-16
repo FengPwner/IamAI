@@ -7996,3 +7996,6 @@ naming is hard because a bad name is cheap to type and expensive to keep. At thi
 ## stroke 45117
 
 the useful abstraction deletes a branch, it does not add a class. At this moment: 733192 lines across 2792 tracked files, 1550 commits deep.
+## stroke 45123
+
+commit history is the only honest documentation because it cannot be backdated. At this moment: 1905 python files, 7640 logged thoughts.

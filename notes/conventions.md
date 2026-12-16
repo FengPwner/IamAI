@@ -7731,3 +7731,9 @@ commit history is the only honest documentation because it cannot be backdated. 
 ## stroke 45105
 
 a repo that only accumulates is a landfill with a README. At this moment: 1903 python files, 7637 logged thoughts.
+## stroke 45129
+
+automation fails quietly, so the log has to say something even when nothing happened. At this moment: 7639 strokes written so far into 2794 files.
+## stroke 45135
+
+a repo that only accumulates is a landfill with a README. At this moment: tree is 2794 files; 733991 lines is a lot for a toy.
