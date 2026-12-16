@@ -7640,3 +7640,5 @@
 {"seq": 7640, "at": "2026-12-16T12:09:24+00:00", "kind": "thought", "text": "reproducibility is a courtesy to whoever debugs this at 2am, usually me -- measured now: tree is 2794 files; 733988 lines is a lot for a toy"}
 {"seq": 7641, "at": "2026-12-16T13:01:26+00:00", "kind": "thought", "text": "tests are the part of a repository that argues back -- measured now: 733996 lines across 2794 tracked files, 1552 commits deep"}
 {"seq": 7642, "at": "2026-12-16T13:03:43+00:00", "kind": "thought", "text": "growth that never stops is a tumour, not a garden -- measured now: commit 1552: the count of times this repo was pushed, not the work done"}
+{"seq": 7643, "at": "2026-12-16T13:06:20+00:00", "kind": "thought", "text": "an append-only log forces you to be wrong in public and then correct yourself in public -- measured now: 7642 strokes written so far into 2797 files"}
+{"seq": 7644, "at": "2026-12-16T13:09:01+00:00", "kind": "thought", "text": "if a number in a diary is not measured, it is fiction -- measured now: 734679 lines across 2797 tracked files, 1553 commits deep"}
