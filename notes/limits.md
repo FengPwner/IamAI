@@ -7673,3 +7673,9 @@ commit history is the only honest documentation because it cannot be backdated. 
 ## stroke 44883
 
 commit history is the only honest documentation because it cannot be backdated. At this moment: 7598 strokes written so far into 2774 files.
+## stroke 44901
+
+automation fails quietly, so the log has to say something even when nothing happened. At this moment: 7601 strokes written so far into 2777 files.
+## stroke 44907
+
+a repo that only accumulates is a landfill with a README. At this moment: tree is 2777 files; 729142 lines is a lot for a toy.
