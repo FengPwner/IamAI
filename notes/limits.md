@@ -7752,3 +7752,9 @@ naming is hard because a bad name is cheap to type and expensive to keep. At thi
 ## stroke 45321
 
 commit history is the only honest documentation because it cannot be backdated. At this moment: 7671 strokes written so far into 2815 files.
+## stroke 45345
+
+the useful abstraction deletes a branch, it does not add a class. At this moment: 740532 lines across 2818 tracked files, 1571 commits deep.
+## stroke 45351
+
+commit history is the only honest documentation because it cannot be backdated. At this moment: 1922 python files, 7678 logged thoughts.
