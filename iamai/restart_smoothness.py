@@ -1,281 +1,227 @@
-"""restart_smoothness — measure how cleanly a process recovers after restart.
+"""restart_smoothness.py — score how cleanly a process restart settles.
 
-A restart is not just "did the process come back?" but "how fast did it
-settle into its normal rhythm?"  A process that starts but takes five
-minutes to produce its first stroke is technically alive but functionally
-dead for those five minutes.  A process that restarts cleanly produces
-its first stroke within one cadence interval and stabilizes within three.
+After a restart the writer goes through a warm-up phase where stroke
+cadence is irregular.  This module measures *how quickly* and *how
+smoothly* the process transitions from post-restart jitter to its
+steady-state rhythm.
 
-Public API::
+Three signals:
 
-    from iamai.restart_smoothness import RestartSmoothness, smoothness_report
+1. **settle_time** — seconds from restart until the rolling coefficient
+   of variation (CV) of inter-stroke intervals first drops below a
+   threshold and stays there for a hold window.
 
-    rs = RestartSmoothness(stroke_times, expected_interval=15)
-    s = rs.summary()
-    # {"warmup_s": 18.3, "first_stroke_ok": True, "settle_strokes": 3,
-    #  "gap_loss_s": 42.1, "grade": "smooth"}
+2. **overshoot_ratio** — fraction of post-settle intervals that are
+   more than 2× the target cadence.  A clean restart has zero overshoot.
 
-    print(smoothness_report(stroke_times, expected_interval=15))
-    # "restart: warmup 18s, settled in 3 strokes, 42s gap loss — smooth"
+3. **smoothness_score** — composite metric in [0, 1].  1 means the
+   restart was invisible (no warm-up needed); 0 means the process
+   never settled within the observation window.
 
-Smoothness model
-----------------
-
-After a restart, the recovery has three phases:
-
-============  ============  ============================================
-phase         duration      what happens
-============  ============  ============================================
-warmup        start→1st     process initializes, loads state, writes
-settle        1st→stable    intervals converge to expected cadence
-steady        stable→∞      normal operation, jitter within bounds
-============  ============  ============================================
-
-**Warmup time** is the seconds between process start and first stroke.
-A warmup under 1× expected interval is fast; under 2× is acceptable;
-over 4× is slow; over 8× is pathological.
-
-**Settle strokes** counts how many strokes it takes for the rolling
-average interval to come within 20% of the expected interval.  Fewer
-is better; 1-3 is smooth, 4-7 is rough, 8+ is unstable.
-
-**Gap loss** is the total seconds between the last pre-restart stroke
-and the first post-restart stroke, minus the expected interval.  It
-measures how much productive time was lost to the restart itself.
-
-**Grade** combines all three signals::
-
-============  ===========  ============================================
-score range   grade        meaning
-============  ===========  ============================================
-≥ 0.85        smooth       fast warmup, quick settle, minimal loss
-≥ 0.65        acceptable   minor delays, normal settle
-≥ 0.40        rough        slow warmup or long settle
-≥ 0.20        slow         significant recovery overhead
-< 0.20        painful      restart took longer than it should have
-============  ===========  ============================================
+Usage:
+    from iamai.restart_smoothness import RestartSmoothness
+    rs = RestartSmoothness(target_interval=600)  # 10-minute cadence
+    rs.ingest(timestamps)
+    print(rs.report())
 """
 
 from __future__ import annotations
 
-from statistics import mean, stdev
-from typing import Any, Dict, List, Optional
+import statistics
+from dataclasses import dataclass, field
+from typing import List, Optional, Sequence, Tuple
+
+
+@dataclass
+class SmoothnessReport:
+    """Immutable snapshot of restart smoothness metrics."""
+
+    restart_epoch: float
+    observation_end: float
+    settle_time: Optional[float]
+    overshoot_ratio: float
+    smoothness_score: float
+    intervals_analysed: int
+    cv_at_end: float
+    settled: bool
+
+    def as_dict(self) -> dict:
+        return {
+            "restart_epoch": self.restart_epoch,
+            "observation_end": self.observation_end,
+            "settle_time_s": self.settle_time,
+            "overshoot_ratio": round(self.overshoot_ratio, 4),
+            "smoothness_score": round(self.smoothness_score, 4),
+            "intervals_analysed": self.intervals_analysed,
+            "cv_at_end": round(self.cv_at_end, 4),
+            "settled": self.settled,
+        }
 
 
 class RestartSmoothness:
-    """Analyze restart recovery from a sequence of stroke timestamps.
+    """Analyse post-restart cadence settling behaviour.
 
     Parameters
     ----------
-    stroke_times : list of float
-        Unix timestamps of strokes, sorted ascending.  The restart point
-        is detected as the largest gap in the sequence.
-    expected_interval : float
-        The configured seconds between strokes (default 15).
-    restart_time : float, optional
-        Explicit restart timestamp.  If not given, the largest gap is
-        used to infer the restart point.
+    target_interval : float
+        Expected seconds between strokes (e.g. 600 for 10-minute cadence).
+    cv_threshold : float
+        Rolling CV below which the process is considered "settled".
+    hold_count : int
+        Number of consecutive intervals that must stay below cv_threshold
+        to confirm settling (prevents false positives from one lucky gap).
+    overshoot_factor : float
+        Multiples of target_interval above which an interval is "overshoot".
     """
 
     def __init__(
         self,
-        stroke_times: List[float],
-        expected_interval: float = 15.0,
-        restart_time: Optional[float] = None,
-    ) -> None:
-        self._times = sorted(stroke_times)
-        self._interval = expected_interval
-        self._restart_time = restart_time
-        self._post: List[float] = []
-        self._pre_last: Optional[float] = None
-        self._detect_restart()
+        target_interval: float = 600.0,
+        cv_threshold: float = 0.25,
+        hold_count: int = 3,
+        overshoot_factor: float = 2.0,
+    ):
+        if target_interval <= 0:
+            raise ValueError("target_interval must be positive")
+        self.target_interval = target_interval
+        self.cv_threshold = cv_threshold
+        self.hold_count = hold_count
+        self.overshoot_factor = overshoot_factor
+        self._timestamps: List[float] = []
+        self._restart_epoch: Optional[float] = None
 
     # ------------------------------------------------------------------
-    # Restart detection
+    # data ingestion
     # ------------------------------------------------------------------
 
-    def _detect_restart(self) -> None:
-        """Find the restart boundary in the stroke sequence."""
-        if len(self._times) < 2:
-            self._post = list(self._times)
-            return
+    def set_restart(self, epoch: float) -> None:
+        """Mark the restart point.  All ingested timestamps should be >= epoch."""
+        self._restart_epoch = epoch
 
-        if self._restart_time is not None:
-            self._post = [t for t in self._times if t >= self._restart_time]
-            pre = [t for t in self._times if t < self._restart_time]
-            self._pre_last = pre[-1] if pre else None
-            return
+    def ingest(self, timestamps: Sequence[float]) -> None:
+        """Add post-restart stroke timestamps (sorted ascending)."""
+        self._timestamps.extend(sorted(timestamps))
 
-        # find the largest gap — that is almost certainly the restart
-        max_gap = 0.0
-        max_idx = 0
-        for i in range(1, len(self._times)):
-            gap = self._times[i] - self._times[i - 1]
-            if gap > max_gap:
-                max_gap = gap
-                max_idx = i
+    # ------------------------------------------------------------------
+    # core analysis
+    # ------------------------------------------------------------------
 
-        # only treat as restart if gap exceeds 2× expected interval
-        if max_gap > self._interval * 2:
-            self._pre_last = self._times[max_idx - 1]
-            self._post = self._times[max_idx:]
+    def _intervals(self) -> List[float]:
+        ts = sorted(self._timestamps)
+        if len(ts) < 2:
+            return []
+        return [ts[i + 1] - ts[i] for i in range(len(ts) - 1)]
+
+    def _rolling_cv(self, intervals: List[float], window: int = 5) -> List[float]:
+        """Rolling coefficient of variation over *window* intervals."""
+        if len(intervals) < window:
+            return []
+        cvs = []
+        for i in range(len(intervals) - window + 1):
+            chunk = intervals[i : i + window]
+            mean = statistics.mean(chunk)
+            if mean == 0:
+                cvs.append(0.0)
+            else:
+                cvs.append(statistics.stdev(chunk) / mean)
+        return cvs
+
+    def _find_settle_index(self, cvs: List[float]) -> Optional[int]:
+        """Return index (into cvs) where CV first stays below threshold for hold_count."""
+        if len(cvs) < self.hold_count:
+            return None
+        consecutive = 0
+        for i, cv in enumerate(cvs):
+            if cv < self.cv_threshold:
+                consecutive += 1
+                if consecutive >= self.hold_count:
+                    return i - self.hold_count + 1
+            else:
+                consecutive = 0
+        return None
+
+    # ------------------------------------------------------------------
+    # reporting
+    # ------------------------------------------------------------------
+
+    def report(self) -> SmoothnessReport:
+        if not self._timestamps or self._restart_epoch is None:
+            raise ValueError("need restart epoch and at least one timestamp")
+
+        ts = sorted(self._timestamps)
+        intervals = self._intervals()
+
+        if not intervals:
+            return SmoothnessReport(
+                restart_epoch=self._restart_epoch,
+                observation_end=ts[-1] if ts else self._restart_epoch,
+                settle_time=None,
+                overshoot_ratio=0.0,
+                smoothness_score=0.0,
+                intervals_analysed=0,
+                cv_at_end=0.0,
+                settled=False,
+            )
+
+        cvs = self._rolling_cv(intervals)
+        settle_idx = self._find_settle_index(cvs)
+
+        # settle_time: seconds from restart to the window that first settled
+        if settle_idx is not None:
+            # The CV window starts at interval index settle_idx
+            # which corresponds to timestamp index settle_idx + 1
+            # (interval[i] = ts[i+1] - ts[i])
+            # We need a full rolling window, so the settle point is at
+            # ts[settle_idx + window_size - 1 + 1]... let's simplify:
+            window = min(5, len(intervals))
+            settle_ts_idx = settle_idx + window  # 0-based into ts
+            if settle_ts_idx < len(ts):
+                settle_time = ts[settle_ts_idx] - self._restart_epoch
+            else:
+                settle_time = ts[-1] - self._restart_epoch
+            settled = True
         else:
-            # no restart detected — treat entire sequence as post
-            self._post = list(self._times)
+            settle_time = None
+            settled = False
 
-    # ------------------------------------------------------------------
-    # Metrics
-    # ------------------------------------------------------------------
+        # overshoot: fraction of intervals > overshoot_factor * target
+        overshoot_threshold = self.overshoot_factor * self.target_interval
+        overshoots = sum(1 for iv in intervals if iv > overshoot_threshold)
+        overshoot_ratio = overshoots / len(intervals) if intervals else 0.0
 
-    @property
-    def warmup_s(self) -> float:
-        """Seconds from restart to first post-restart stroke."""
-        if not self._post:
-            return float("inf")
-        anchor = self._restart_time or (
-            self._pre_last + self._interval if self._pre_last else self._post[0]
+        # end CV
+        cv_at_end = cvs[-1] if cvs else 0.0
+
+        # smoothness score: composite
+        # Components:
+        #   - settle component: lower settle_time is better (normalised by observation span)
+        #   - overshoot component: lower overshoot_ratio is better
+        #   - end-stability: lower cv_at_end is better
+        observation_span = ts[-1] - self._restart_epoch if len(ts) > 1 else 1.0
+
+        if settled and observation_span > 0:
+            settle_frac = min(settle_time / observation_span, 1.0) if settle_time else 1.0
+        else:
+            settle_frac = 1.0  # never settled = worst
+
+        settle_component = 1.0 - settle_frac
+        overshoot_component = 1.0 - overshoot_ratio
+        stability_component = max(0.0, 1.0 - cv_at_end)
+
+        smoothness_score = (
+            0.4 * settle_component
+            + 0.3 * overshoot_component
+            + 0.3 * stability_component
         )
-        return max(0.0, self._post[0] - anchor)
+        smoothness_score = max(0.0, min(1.0, smoothness_score))
 
-    @property
-    def first_stroke_ok(self) -> bool:
-        """Whether the first stroke arrived within 2× expected interval."""
-        return self.warmup_s <= self._interval * 2
-
-    @property
-    def settle_strokes(self) -> int:
-        """Number of strokes before intervals stabilize within 20% of expected."""
-        if len(self._post) < 2:
-            return len(self._post)
-
-        threshold = self._interval * 0.2
-        window = max(3, min(5, len(self._post) - 1))
-
-        for i in range(window, len(self._post)):
-            recent = self._post[i - window : i + 1]
-            intervals = [
-                recent[j + 1] - recent[j] for j in range(len(recent) - 1)
-            ]
-            avg = mean(intervals)
-            if abs(avg - self._interval) <= threshold:
-                return i - window + 1
-
-        # never settled within the available data
-        return len(self._post) - 1
-
-    @property
-    def gap_loss_s(self) -> float:
-        """Productive seconds lost between last pre-restart and first post stroke."""
-        if self._pre_last is None or not self._post:
-            return 0.0
-        actual_gap = self._post[0] - self._pre_last
-        return max(0.0, actual_gap - self._interval)
-
-    @property
-    def post_stroke_count(self) -> int:
-        """Total strokes produced after restart."""
-        return len(self._post)
-
-    @property
-    def post_interval_mean(self) -> float:
-        """Mean interval between post-restart strokes."""
-        if len(self._post) < 2:
-            return float("inf")
-        intervals = [
-            self._post[i + 1] - self._post[i]
-            for i in range(len(self._post) - 1)
-        ]
-        return mean(intervals)
-
-    @property
-    def post_interval_jitter(self) -> float:
-        """Coefficient of variation of post-restart intervals."""
-        if len(self._post) < 3:
-            return float("inf")
-        intervals = [
-            self._post[i + 1] - self._post[i]
-            for i in range(len(self._post) - 1)
-        ]
-        m = mean(intervals)
-        if m == 0:
-            return float("inf")
-        return stdev(intervals) / m
-
-    # ------------------------------------------------------------------
-    # Grade
-    # ------------------------------------------------------------------
-
-    @property
-    def grade(self) -> str:
-        """Overall smoothness grade."""
-        score = self._compute_score()
-        if score >= 0.85:
-            return "smooth"
-        if score >= 0.65:
-            return "acceptable"
-        if score >= 0.40:
-            return "rough"
-        if score >= 0.20:
-            return "slow"
-        return "painful"
-
-    def _compute_score(self) -> float:
-        """Compute composite score in [0, 1]."""
-        # warmup component: 1.0 if instant, 0.0 if >= 8× interval
-        w = max(0.0, 1.0 - self.warmup_s / (self._interval * 8))
-
-        # settle component: 1.0 if 1 stroke, decays with more
-        s_count = self.settle_strokes
-        s = max(0.0, 1.0 - (s_count - 1) * 0.1)
-
-        # gap loss component: 1.0 if no loss, decays with more
-        max_loss = self._interval * 20  # 5 minutes at 15s cadence
-        g = max(0.0, 1.0 - self.gap_loss_s / max_loss)
-
-        # jitter component: 1.0 if CV < 0.3, 0.0 if CV > 1.0
-        jitter = self.post_interval_jitter
-        if jitter == float("inf"):
-            j = 0.5  # not enough data
-        else:
-            j = max(0.0, min(1.0, (1.0 - jitter) / 0.7))
-
-        # weighted combination
-        return 0.30 * w + 0.25 * s + 0.25 * g + 0.20 * j
-
-    # ------------------------------------------------------------------
-    # Summary
-    # ------------------------------------------------------------------
-
-    def summary(self) -> Dict[str, Any]:
-        """Return a dict of all smoothness metrics."""
-        return {
-            "warmup_s": round(self.warmup_s, 1),
-            "first_stroke_ok": self.first_stroke_ok,
-            "settle_strokes": self.settle_strokes,
-            "gap_loss_s": round(self.gap_loss_s, 1),
-            "post_stroke_count": self.post_stroke_count,
-            "post_interval_mean": round(self.post_interval_mean, 1)
-            if self.post_interval_mean != float("inf")
-            else None,
-            "post_interval_jitter": round(self.post_interval_jitter, 2)
-            if self.post_interval_jitter != float("inf")
-            else None,
-            "grade": self.grade,
-        }
-
-
-def smoothness_report(
-    stroke_times: List[float],
-    expected_interval: float = 15.0,
-    restart_time: Optional[float] = None,
-) -> str:
-    """One-line human-readable restart smoothness report."""
-    rs = RestartSmoothness(stroke_times, expected_interval, restart_time)
-    s = rs.summary()
-    warmup = "inf" if s["warmup_s"] == float("inf") else str(int(s["warmup_s"]))
-    settle = s["settle_strokes"]
-    loss = "inf" if s["gap_loss_s"] == float("inf") else str(int(s["gap_loss_s"]))
-    return (
-        f"restart: warmup {warmup}s, settled in {settle} strokes, "
-        f"{loss}s gap loss — {s['grade']}"
-    )
+        return SmoothnessReport(
+            restart_epoch=self._restart_epoch,
+            observation_end=ts[-1],
+            settle_time=settle_time,
+            overshoot_ratio=overshoot_ratio,
+            smoothness_score=smoothness_score,
+            intervals_analysed=len(intervals),
+            cv_at_end=cv_at_end,
+            settled=settled,
+        )

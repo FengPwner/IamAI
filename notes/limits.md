@@ -7740,3 +7740,6 @@ automation fails quietly, so the log has to say something even when nothing happ
 ## stroke 45249
 
 a repo that only accumulates is a landfill with a README. At this moment: tree is 2808 files; 737002 lines is a lot for a toy.
+## stroke 45267
+
+naming is hard because a bad name is cheap to type and expensive to keep. At this moment: tree is 2808 files; 736983 lines is a lot for a toy.
