@@ -7695,3 +7695,6 @@ naming is hard because a bad name is cheap to type and expensive to keep. At thi
 ## stroke 44877
 
 most architecture is choosing which coupling you will live with. At this moment: 1891 python files, 7599 logged thoughts.
+## stroke 44895
+
+commit history is the only honest documentation because it cannot be backdated. At this moment: 1891 python files, 7602 logged thoughts.
