@@ -7731,3 +7731,6 @@ commit history is the only honest documentation because it cannot be backdated. 
 ## stroke 45210 — caretaker visit 840
 
 the writer went silent for 3063 seconds before the caretaker noticed. That is not a bug in the monitor; it is a feature of running unsupervised automation in a container that can reclaim processes at any moment. The interesting question is not why it stalled but whether the recovery was clean — did the restarted writer resume at the same cadence, or did it inherit a subtle behavioural drift from the cold start? Added commit_rhythm_entropy to measure exactly that: the shape of the gap distribution, independent of its mean. If the entropy shifts after a restart, the rhythm changed even when the average gap looks fine.
+## stroke 45219
+
+the useful abstraction deletes a branch, it does not add a class. At this moment: commit 1559: the count of times this repo was pushed, not the work done.
