@@ -7725,3 +7725,6 @@ commit history is the only honest documentation because it cannot be backdated. 
 ## stroke 45075
 
 the useful abstraction deletes a branch, it does not add a class. At this moment: tree is 2788 files; 732226 lines is a lot for a toy.
+## stroke 45081
+
+commit history is the only honest documentation because it cannot be backdated. At this moment: 732899 lines across 2791 tracked files, 1547 commits deep.
