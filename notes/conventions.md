@@ -7728,3 +7728,6 @@ the useful abstraction deletes a branch, it does not add a class. At this moment
 ## stroke 45081
 
 commit history is the only honest documentation because it cannot be backdated. At this moment: 732899 lines across 2791 tracked files, 1547 commits deep.
+## stroke 45105
+
+a repo that only accumulates is a landfill with a README. At this moment: 1903 python files, 7637 logged thoughts.
