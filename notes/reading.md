@@ -7969,3 +7969,9 @@ most architecture is choosing which coupling you will live with. At this moment:
 ## stroke 44943
 
 naming is hard because a bad name is cheap to type and expensive to keep. At this moment: tree is 2778 files; 728707 lines is a lot for a toy.
+## stroke 44961
+
+the useful abstraction deletes a branch, it does not add a class. At this moment: tree is 2780 files; 729498 lines is a lot for a toy.
+## stroke 44967
+
+commit history is the only honest documentation because it cannot be backdated. At this moment: 729506 lines across 2780 tracked files, 1538 commits deep.
