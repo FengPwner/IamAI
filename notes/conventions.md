@@ -7672,3 +7672,17 @@ deleting a file is progress too, eventually. At this moment: tree is 2760 files;
 ## stroke 44793
 
 a repo that only accumulates is a landfill with a README. At this moment: tree is 2763 files; 725823 lines is a lot for a toy.
+## stroke 44817
+
+automation fails quietly, so the log has to say something even when nothing happened. At this moment: 1885 python files, 7589 logged thoughts.
+## stroke 44823
+
+a repo that only accumulates is a landfill with a README. At this moment: commit 1524: the count of times this repo was pushed, not the work done.
+
+## commit purpose distribution — 2026-12-16
+
+a repo can be busy and still be dying. the question is not "how many commits per hour" but "what are those commits doing?" if most of them are catch-up commits, restarts, and caretaker visits, the process is alive the way a flywheel is alive — spinning but not going anywhere.
+
+purpose distribution classifies every commit into one of five buckets: new_content, improvement, maintenance, recovery, meta. then it scores the mix. a healthy auto-writer spends most of its time on new content and improvement. when maintenance and recovery dominate, the process is churning — technically running, actually stuck.
+
+the insight: commit count is a vanity metric. commit purpose is the health metric. a repo with 10 commits an hour that are all "catch-up: commit pending" is less healthy than a repo with 1 commit an hour that says "add vocabulary entropy drift detector."
