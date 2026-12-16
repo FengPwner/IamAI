@@ -7686,3 +7686,6 @@ a repo can be busy and still be dying. the question is not "how many commits per
 purpose distribution classifies every commit into one of five buckets: new_content, improvement, maintenance, recovery, meta. then it scores the mix. a healthy auto-writer spends most of its time on new content and improvement. when maintenance and recovery dominate, the process is churning — technically running, actually stuck.
 
 the insight: commit count is a vanity metric. commit purpose is the health metric. a repo with 10 commits an hour that are all "catch-up: commit pending" is less healthy than a repo with 1 commit an hour that says "add vocabulary entropy drift detector."
+## stroke 44847
+
+most architecture is choosing which coupling you will live with. At this moment: 7592 strokes written so far into 2768 files.
