@@ -7691,3 +7691,9 @@ naming is hard because a bad name is cheap to type and expensive to keep. At thi
 ## stroke 44985
 
 naming is hard because a bad name is cheap to type and expensive to keep. At this moment: 730549 lines across 2783 tracked files, 1539 commits deep.
+## stroke 44991
+
+most architecture is choosing which coupling you will live with. At this moment: 1897 python files, 7618 logged thoughts.
+## stroke 45009
+
+commit history is the only honest documentation because it cannot be backdated. At this moment: 1899 python files, 7621 logged thoughts.
