@@ -7993,3 +7993,6 @@ naming is hard because a bad name is cheap to type and expensive to keep. At thi
 ## stroke 45099
 
 naming is hard because a bad name is cheap to type and expensive to keep. At this moment: 733157 lines across 2792 tracked files, 1549 commits deep.
+## stroke 45117
+
+the useful abstraction deletes a branch, it does not add a class. At this moment: 733192 lines across 2792 tracked files, 1550 commits deep.
