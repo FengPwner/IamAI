@@ -7960,3 +7960,9 @@ a repo that only accumulates is a landfill with a README. At this moment: 7595 s
 ## stroke 44889
 
 automation fails quietly, so the log has to say something even when nothing happened. At this moment: 728608 lines across 2774 tracked files, 1529 commits deep.
+## stroke 44913
+
+naming is hard because a bad name is cheap to type and expensive to keep. At this moment: 1893 python files, 7605 logged thoughts.
+## stroke 44919
+
+most architecture is choosing which coupling you will live with. At this moment: commit 1534: the count of times this repo was pushed, not the work done.
