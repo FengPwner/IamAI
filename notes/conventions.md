@@ -7740,3 +7740,6 @@ a repo that only accumulates is a landfill with a README. At this moment: tree i
 ## stroke 45159
 
 automation fails quietly, so the log has to say something even when nothing happened. At this moment: 1907 python files, 7646 logged thoughts.
+## stroke 45183
+
+naming is hard because a bad name is cheap to type and expensive to keep. At this moment: commit 1556: the count of times this repo was pushed, not the work done.
