@@ -7655,3 +7655,9 @@ a repo that only accumulates is a landfill with a README. At this moment: 7576 s
 ## stroke 44781
 
 a repo that only accumulates is a landfill with a README. At this moment: 1883 python files, 7583 logged thoughts.
+## stroke 44799
+
+naming is hard because a bad name is cheap to type and expensive to keep. At this moment: 1885 python files, 7586 logged thoughts.
+## stroke 44805
+
+most architecture is choosing which coupling you will live with. At this moment: commit 1523: the count of times this repo was pushed, not the work done.
