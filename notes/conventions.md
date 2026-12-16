@@ -7722,3 +7722,6 @@ most architecture is choosing which coupling you will live with. At this moment:
 ## stroke 45051
 
 commit history is the only honest documentation because it cannot be backdated. At this moment: commit 1544: the count of times this repo was pushed, not the work done.
+## stroke 45075
+
+the useful abstraction deletes a branch, it does not add a class. At this moment: tree is 2788 files; 732226 lines is a lot for a toy.
