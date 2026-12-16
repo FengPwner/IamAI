@@ -7721,3 +7721,9 @@ naming is hard because a bad name is cheap to type and expensive to keep. At thi
 ## stroke 45165
 
 commit history is the only honest documentation because it cannot be backdated. At this moment: commit 1554: the count of times this repo was pushed, not the work done.
+## stroke 45189
+
+the useful abstraction deletes a branch, it does not add a class. At this moment: tree is 2803 files; 736149 lines is a lot for a toy.
+## stroke 45195
+
+commit history is the only honest documentation because it cannot be backdated. At this moment: 736157 lines across 2803 tracked files, 1557 commits deep.
