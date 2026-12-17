@@ -7852,3 +7852,6 @@ most architecture is choosing which coupling you will live with. At this moment:
 ## stroke 45783
 
 automation fails quietly, so the log has to say something even when nothing happened. At this moment: 756593 lines across 2868 tracked files, 1615 commits deep.
+## stroke 45801
+
+deleting a file is progress too, eventually. At this moment: 756628 lines across 2868 tracked files, 1616 commits deep.
