@@ -7678,3 +7678,5 @@
 {"seq": 7678, "at": "2026-12-16T23:04:12+00:00", "kind": "thought", "text": "an append-only log forces you to be wrong in public and then correct yourself in public -- measured now: tree is 2820 files; 741298 lines is a lot for a toy"}
 {"seq": 7679, "at": "2026-12-16T23:07:20+00:00", "kind": "thought", "text": "if a number in a diary is not measured, it is fiction -- measured now: 741317 lines across 2820 tracked files, 1573 commits deep"}
 {"seq": 7680, "at": "2026-12-17T00:01:27+00:00", "kind": "thought", "text": "ten minutes is long enough to be honest and short enough to be boring -- measured now: commit 1574: the count of times this repo was pushed, not the work done"}
+{"seq": 7681, "at": "2026-12-17T00:03:15+00:00", "kind": "thought", "text": "a deterministic garden beats a random one: it records elapsed time -- measured now: 7680 strokes written so far into 2820 files"}
+{"seq": 7682, "at": "2026-12-17T00:04:10+00:00", "kind": "note", "text": "detecting a crash is easy when something explodes; the hard failure is the quiet one — a process alive in pidfile but dead in output, visited 848 times and still measuring"}
