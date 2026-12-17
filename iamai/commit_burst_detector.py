@@ -1,191 +1,279 @@
-"""Detect commit bursts — rapid-fire commits that signal panic or flow.
+"""commit_burst_detector — detect bursts of rapid strokes following silence.
 
-A *burst* is a cluster of commits where consecutive gaps fall below a
-configurable threshold. Bursts matter for two opposite reasons:
+A stall gets attention; the recovery after a stall tells you more.
+When the writer resumes after being reclaimed or paused, it sometimes
+fires a burst of strokes in quick succession — compensating for lost
+time, draining a backlog, or simply warming up before settling back
+into its normal cadence.
 
-1. **Productive flow** — the writer is in a groove, producing varied
-   content at high speed. Celebrate it.
-2. **Panic loop** — the writer is stuck retrying the same thing,
-   generating near-identical commits. Investigate it.
+This module detects those bursts, classifies their intensity, and
+tracks whether bursts are becoming more frequent (a sign the system
+is cycling through stall/recover loops rather than running smoothly).
 
-This module answers three questions:
+Burst detection works on a sliding window of stroke intervals:
 
-- Is there a burst *right now*? (last N commits)
-- How many bursts happened in the last T hours?
-- Are recent bursts getting longer or shorter?
+1. Compute the median interval over the full history.
+2. Mark any window where ≥3 consecutive intervals are all below
+   ``threshold × median`` as a burst.
+3. Classify burst intensity by how far below the median the
+   intervals fall.
 
-Model
------
-Given a list of commit gaps (seconds between consecutive commits),
-a burst is a maximal run of gaps ≤ ``burst_threshold``. Each burst
-has:
+Burst grades:
 
-- ``length`` — number of commits in the burst
-- ``duration`` — total time span (sum of gaps)
-- ``mean_gap`` — average gap within the burst
+=========  =====================================================
+grade      meaning
+=========  =====================================================
+mild       intervals at 50-75% of median — slightly accelerated
+moderate   intervals at 25-50% of median — clearly compensating
+intense    intervals < 25% of median — rapid-fire catch-up
+=========  =====================================================
 
-A *burst rate* is bursts per hour over the observation window.
-
-Verdicts:
-
-=============  ====================================================
-verdict        meaning
-=============  ====================================================
-``quiet``      zero bursts in the window
-``steady``     1–2 bursts, short and healthy
-``surging``    3+ bursts or a burst longer than ``long_burst``
-``panic``      any burst with mean gap < 5 s (likely retry loop)
-=============  ====================================================
+The burst index is the fraction of recent strokes that fall inside
+a detected burst window.  A healthy writer has burst_index < 0.1;
+a writer stuck in stall/recover loops pushes it above 0.3.
 
 Usage::
 
-    from iamai.commit_burst_detector import detect_bursts, burst_verdict
+    from iamai.commit_burst_detector import (
+        detect_bursts, classify_burst, burst_report,
+    )
 
-    gaps = [12, 8, 3, 2, 45, 60, 7, 4, 3]  # seconds between commits
-    bursts = detect_bursts(gaps, burst_threshold=15)
-    print(burst_verdict(bursts))  # e.g. "surging"
+    intervals = [15, 15, 14, 15, 3600, 3, 4, 2, 5, 15, 15]
+    bursts = detect_bursts(intervals, threshold=0.5)
+    for b in bursts:
+        print(classify_burst(b["mean_ratio"]), b)
 """
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
-from typing import Sequence
+import statistics
+from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 
-DEFAULT_BURST_THRESHOLD = 30  # seconds
-DEFAULT_LONG_BURST = 5  # commits
-DEFAULT_PANIC_MEAN_GAP = 5.0  # seconds
+# ---------------------------------------------------------------------------
+# Grade boundaries (ratio of burst-interval-mean to overall median)
+# ---------------------------------------------------------------------------
+
+_GRADES = [
+    (0.25, "intense"),
+    (0.50, "moderate"),
+]
+_DEFAULT_GRADE = "mild"
 
 
-@dataclass(frozen=True)
-class Burst:
-    """A maximal run of rapid commits."""
-
-    start_index: int
-    gaps: tuple[float, ...]
-
-    @property
-    def length(self) -> int:
-        """Number of commits in this burst (gaps + 1)."""
-        return len(self.gaps) + 1
-
-    @property
-    def duration(self) -> float:
-        """Total time span of this burst in seconds."""
-        return sum(self.gaps)
-
-    @property
-    def mean_gap(self) -> float:
-        """Average gap between commits in this burst."""
-        if not self.gaps:
-            return 0.0
-        return self.duration / len(self.gaps)
-
-
-def detect_bursts(
-    gaps: Sequence[float],
-    burst_threshold: float = DEFAULT_BURST_THRESHOLD,
-) -> list[Burst]:
-    """Find all maximal runs of gaps ≤ threshold.
+def classify_burst(ratio: float) -> str:
+    """Classify a burst by its mean-interval / median-interval ratio.
 
     Parameters
     ----------
-    gaps : sequence of float
-        Seconds between consecutive commits (oldest first).
-    burst_threshold : float
-        A gap ≤ this value counts as "rapid".
-
-    Returns
-    -------
-    list[Burst]
-        Zero or more bursts found in the gap sequence.
-    """
-    if not gaps:
-        return []
-
-    bursts: list[Burst] = []
-    run_start: int | None = None
-    run_gaps: list[float] = []
-
-    for i, gap in enumerate(gaps):
-        if gap <= burst_threshold:
-            if run_start is None:
-                run_start = i
-                run_gaps = [gap]
-            else:
-                run_gaps.append(gap)
-        else:
-            if run_start is not None and len(run_gaps) >= 2:
-                bursts.append(Burst(start_index=run_start, gaps=tuple(run_gaps)))
-            run_start = None
-            run_gaps = []
-
-    # Flush any trailing run
-    if run_start is not None and len(run_gaps) >= 2:
-        bursts.append(Burst(start_index=run_start, gaps=tuple(run_gaps)))
-
-    return bursts
-
-
-def burst_verdict(
-    bursts: Sequence[Burst],
-    long_burst: int = DEFAULT_LONG_BURST,
-    panic_mean_gap: float = DEFAULT_PANIC_MEAN_GAP,
-) -> str:
-    """Classify the burst pattern into a human-readable verdict.
-
-    Parameters
-    ----------
-    bursts : sequence of Burst
-        Output of ``detect_bursts``.
-    long_burst : int
-        A burst with length ≥ this triggers "surging".
-    panic_mean_gap : float
-        A burst with mean gap below this triggers "panic".
+    ratio : float
+        Mean interval within the burst divided by the overall median
+        interval.  Lower means more intense.
 
     Returns
     -------
     str
-        One of: "quiet", "steady", "surging", "panic".
+        One of 'intense', 'moderate', 'mild'.
     """
-    if not bursts:
-        return "quiet"
-
-    # Panic takes priority — any burst with tiny mean gap
-    for b in bursts:
-        if b.mean_gap < panic_mean_gap:
-            return "panic"
-
-    # Surging: many bursts or one long one
-    if len(bursts) >= 3:
-        return "surging"
-    if any(b.length >= long_burst for b in bursts):
-        return "surging"
-
-    return "steady"
+    for boundary, grade in _GRADES:
+        if ratio < boundary:
+            return grade
+    return _DEFAULT_GRADE
 
 
-def burst_summary(
-    gaps: Sequence[float],
-    burst_threshold: float = DEFAULT_BURST_THRESHOLD,
-) -> dict:
-    """One-call convenience: detect bursts and return a summary dict.
+# ---------------------------------------------------------------------------
+# Core detection
+# ---------------------------------------------------------------------------
+
+def compute_median_interval(intervals: Sequence[float]) -> float:
+    """Return the median of a sequence of intervals.
+
+    Returns 0.0 for empty sequences.
+    """
+    if not intervals:
+        return 0.0
+    return float(statistics.median(intervals))
+
+
+def detect_bursts(
+    intervals: Sequence[float],
+    threshold: float = 0.5,
+    min_consecutive: int = 3,
+) -> List[Dict[str, Any]]:
+    """Find burst windows in a sequence of stroke intervals.
+
+    A burst is a run of ≥``min_consecutive`` consecutive intervals
+    that are all below ``threshold × median``.
+
+    Parameters
+    ----------
+    intervals : sequence of float
+        Time gaps between consecutive strokes, in seconds.
+    threshold : float
+        Fraction of median below which an interval counts as "fast".
+    min_consecutive : int
+        Minimum run length to qualify as a burst.
 
     Returns
     -------
-    dict with keys:
-        - bursts: list of Burst objects
-        - count: number of bursts found
-        - verdict: burst_verdict string
-        - longest: length of the longest burst (0 if none)
-        - total_burst_commits: sum of all burst lengths
+    list of dict
+        Each dict has keys: start, end, length, mean_interval,
+        mean_ratio, grade.
     """
-    bursts = detect_bursts(gaps, burst_threshold)
-    verdict = burst_verdict(bursts)
+    if len(intervals) < min_consecutive:
+        return []
+
+    median = compute_median_interval(intervals)
+    if median <= 0:
+        return []
+
+    cutoff = threshold * median
+    bursts: List[Dict[str, Any]] = []
+    run_start: Optional[int] = None
+
+    for i, iv in enumerate(intervals):
+        if iv < cutoff:
+            if run_start is None:
+                run_start = i
+        else:
+            if run_start is not None:
+                run_len = i - run_start
+                if run_len >= min_consecutive:
+                    run = intervals[run_start:i]
+                    mean_iv = statistics.mean(run)
+                    bursts.append({
+                        "start": run_start,
+                        "end": i,
+                        "length": run_len,
+                        "mean_interval": round(mean_iv, 2),
+                        "mean_ratio": round(mean_iv / median, 4),
+                        "grade": classify_burst(mean_iv / median),
+                    })
+                run_start = None
+
+    # Handle trailing run
+    if run_start is not None:
+        run_len = len(intervals) - run_start
+        if run_len >= min_consecutive:
+            run = intervals[run_start:]
+            mean_iv = statistics.mean(run)
+            bursts.append({
+                "start": run_start,
+                "end": len(intervals),
+                "length": run_len,
+                "mean_interval": round(mean_iv, 2),
+                "mean_ratio": round(mean_iv / median, 4),
+                "grade": classify_burst(mean_iv / median),
+            })
+
+    return bursts
+
+
+# ---------------------------------------------------------------------------
+# Burst index
+# ---------------------------------------------------------------------------
+
+def burst_index(
+    intervals: Sequence[float],
+    bursts: List[Dict[str, Any]],
+) -> float:
+    """Fraction of intervals that fall inside any detected burst.
+
+    Returns 0.0 when there are no intervals.
+    """
+    if not intervals:
+        return 0.0
+
+    burst_count = sum(b["length"] for b in bursts)
+    return round(burst_count / len(intervals), 4)
+
+
+def classify_health(index: float) -> str:
+    """Classify writer health by burst index.
+
+    Returns
+    -------
+    str
+        'healthy' (< 0.1), 'cycling' (0.1–0.3), or 'looping' (> 0.3).
+    """
+    if index < 0.1:
+        return "healthy"
+    elif index <= 0.3:
+        return "cycling"
+    else:
+        return "looping"
+
+
+# ---------------------------------------------------------------------------
+# Burst trend over sliding windows
+# ---------------------------------------------------------------------------
+
+def burst_trend(
+    intervals: Sequence[float],
+    window_size: int = 50,
+    threshold: float = 0.5,
+    min_consecutive: int = 3,
+) -> str:
+    """Determine whether bursts are increasing, stable, or decreasing.
+
+    Splits the interval history into two halves and compares their
+    burst indices.
+
+    Returns
+    -------
+    str
+        'increasing', 'stable', or 'decreasing'.
+    """
+    if len(intervals) < window_size * 2:
+        return "insufficient_data"
+
+    mid = len(intervals) // 2
+    first_half = intervals[:mid]
+    second_half = intervals[mid:]
+
+    bursts_first = detect_bursts(first_half, threshold, min_consecutive)
+    bursts_second = detect_bursts(second_half, threshold, min_consecutive)
+
+    idx_first = burst_index(first_half, bursts_first)
+    idx_second = burst_index(second_half, bursts_second)
+
+    diff = idx_second - idx_first
+    if diff > 0.05:
+        return "increasing"
+    elif diff < -0.05:
+        return "decreasing"
+    else:
+        return "stable"
+
+
+# ---------------------------------------------------------------------------
+# Report
+# ---------------------------------------------------------------------------
+
+def burst_report(
+    intervals: Sequence[float],
+    threshold: float = 0.5,
+    min_consecutive: int = 3,
+) -> Dict[str, Any]:
+    """Produce a full burst analysis report.
+
+    Returns
+    -------
+    dict
+        Keys: median_interval, burst_count, bursts, burst_index,
+        health, trend.
+    """
+    median = compute_median_interval(intervals)
+    bursts = detect_bursts(intervals, threshold, min_consecutive)
+    idx = burst_index(intervals, bursts)
+    trend = burst_trend(intervals, threshold=threshold,
+                        min_consecutive=min_consecutive)
+
     return {
+        "median_interval": round(median, 2),
+        "burst_count": len(bursts),
         "bursts": bursts,
-        "count": len(bursts),
-        "verdict": verdict,
-        "longest": max((b.length for b in bursts), default=0),
-        "total_burst_commits": sum(b.length for b in bursts),
+        "burst_index": idx,
+        "health": classify_health(idx),
+        "trend": trend,
     }
