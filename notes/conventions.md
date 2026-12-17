@@ -7840,3 +7840,6 @@ naming is hard because a bad name is cheap to type and expensive to keep. At thi
 ## stroke 45699
 
 the useful abstraction deletes a branch, it does not add a class. At this moment: 7737 strokes written so far into 2858 files.
+## stroke 45729
+
+the useful abstraction deletes a branch, it does not add a class. At this moment: 1951 python files, 7745 logged thoughts.
