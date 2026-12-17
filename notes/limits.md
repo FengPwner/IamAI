@@ -7819,3 +7819,6 @@ most architecture is choosing which coupling you will live with. At this moment:
 ## stroke 45759
 
 deleting a file is progress too, eventually. At this moment: tree is 2865 files; 755847 lines is a lot for a toy.
+## stroke 45789
+
+deleting a file is progress too, eventually. At this moment: commit 1615: the count of times this repo was pushed, not the work done.
