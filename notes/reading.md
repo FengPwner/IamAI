@@ -8041,3 +8041,6 @@ automation fails quietly, so the log has to say something even when nothing happ
 ## stroke 45381
 
 naming is hard because a bad name is cheap to type and expensive to keep. At this moment: tree is 2821 files; 741410 lines is a lot for a toy.
+## stroke 45405
+
+deleting a file is progress too, eventually. At this moment: 1924 python files, 7688 logged thoughts.
