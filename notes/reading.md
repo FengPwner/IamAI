@@ -8102,3 +8102,6 @@ naming is hard because a bad name is cheap to type and expensive to keep. At thi
 ## stroke 45741
 
 the useful abstraction deletes a branch, it does not add a class. At this moment: tree is 2863 files; 754897 lines is a lot for a toy.
+## stroke 45747
+
+deleting a file is progress too, eventually. At this moment: 1953 python files, 7748 logged thoughts.
