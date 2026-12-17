@@ -7717,3 +7717,5 @@
 {"seq": 7717, "at": "2026-12-17T08:07:29+00:00", "kind": "thought", "text": "if a number in a diary is not measured, it is fiction -- measured now: 1937 python files, 7718 logged thoughts"}
 {"seq": 7718, "at": "2026-12-17T08:11:03+00:00", "kind": "thought", "text": "ten minutes is long enough to be honest and short enough to be boring -- measured now: commit 1593: the count of times this repo was pushed, not the work done"}
 {"seq": 7719, "at": "2026-12-17T09:02:24+00:00", "kind": "thought", "text": "a deterministic garden beats a random one: it records elapsed time -- measured now: tree is 2842 files; 747597 lines is a lot for a toy"}
+{"seq": 7720, "at": "2026-12-17T09:04:49+00:00", "kind": "thought", "text": "reproducibility is a courtesy to whoever debugs this at 2am, usually me -- measured now: 748489 lines across 2845 tracked files, 1595 commits deep"}
+{"seq": 7721, "at": "2026-12-17T09:07:49+00:00", "kind": "thought", "text": "tests are the part of a repository that argues back -- measured now: commit 1595: the count of times this repo was pushed, not the work done"}
