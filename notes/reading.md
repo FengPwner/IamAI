@@ -8068,3 +8068,6 @@ automation fails quietly, so the log has to say something even when nothing happ
 ## stroke 45537
 
 naming is hard because a bad name is cheap to type and expensive to keep. At this moment: 745881 lines across 2834 tracked files, 1589 commits deep.
+## stroke 45561
+
+deleting a file is progress too, eventually. At this moment: commit 1591: the count of times this repo was pushed, not the work done.
