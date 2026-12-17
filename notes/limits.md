@@ -7764,3 +7764,6 @@ the useful abstraction deletes a branch, it does not add a class. At this moment
 ## stroke 45399
 
 automation fails quietly, so the log has to say something even when nothing happened. At this moment: tree is 2821 files; 741445 lines is a lot for a toy.
+## stroke 45423
+
+naming is hard because a bad name is cheap to type and expensive to keep. At this moment: 742711 lines across 2824 tracked files, 1579 commits deep.
