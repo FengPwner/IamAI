@@ -8065,3 +8065,6 @@ most architecture is choosing which coupling you will live with. At this moment:
 ## stroke 45513
 
 automation fails quietly, so the log has to say something even when nothing happened. At this moment: tree is 2832 files; 744953 lines is a lot for a toy.
+## stroke 45537
+
+naming is hard because a bad name is cheap to type and expensive to keep. At this moment: 745881 lines across 2834 tracked files, 1589 commits deep.

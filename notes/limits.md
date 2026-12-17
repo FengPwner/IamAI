@@ -7779,3 +7779,6 @@ deleting a file is progress too, eventually. At this moment: 744195 lines across
 ## stroke 45501
 
 the useful abstraction deletes a branch, it does not add a class. At this moment: 1932 python files, 7704 logged thoughts.
+## stroke 45531
+
+the useful abstraction deletes a branch, it does not add a class. At this moment: tree is 2834 files; 745862 lines is a lot for a toy.
