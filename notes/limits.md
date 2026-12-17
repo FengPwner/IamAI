@@ -7789,3 +7789,6 @@ most architecture is choosing which coupling you will live with. At this moment:
 
 automation fails quietly, so the log has to say something even when nothing happened. At this moment: 746541 lines across 2839 tracked files, 1591 commits deep.
 - stroke 45581: a deterministic garden beats a random one: it records elapsed time -- measured now: 401 strokes (devlog x67, garden x67, note x67, thought x67, metrics x66, snippet x67), 2842 tracked files
+## stroke 45579
+
+naming is hard because a bad name is cheap to type and expensive to keep. At this moment: 1937 python files, 7719 logged thoughts.
