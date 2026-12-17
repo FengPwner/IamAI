@@ -7727,3 +7727,7 @@
 {"seq": 7727, "at": "2026-12-17T11:05:00+00:00", "kind": "thought", "text": "reproducibility is a courtesy to whoever debugs this at 2am, usually me -- measured now: commit 1598: the count of times this repo was pushed, not the work done"}
 {"seq": 7728, "at": "2026-12-17T12:09:14+00:00", "kind": "thought", "text": "tests are the part of a repository that argues back -- measured now: 7727 strokes written so far into 2852 files"}
 {"seq": 7729, "at": "2026-12-17T12:12:34+00:00", "kind": "thought", "text": "growth that never stops is a tumour, not a garden -- measured now: 751372 lines across 2852 tracked files, 1602 commits deep"}
+{"seq": 7730, "at": "2026-12-17T13:02:18+00:00", "kind": "thought", "text": "an append-only log forces you to be wrong in public and then correct yourself in public -- measured now: 1945 python files, 7731 logged thoughts"}
+{"seq": 7731, "at": "2026-12-17T13:05:10+00:00", "kind": "thought", "text": "if a number in a diary is not measured, it is fiction -- measured now: 7730 strokes written so far into 2852 files"}
+{"seq": 7732, "at": "2026-12-17T13:07:42+00:00", "kind": "thought", "text": "ten minutes is long enough to be honest and short enough to be boring -- measured now: tree is 2855 files; 752042 lines is a lot for a toy"}
+{"seq": 7733, "at": "2026-12-17T13:11:01+00:00", "kind": "thought", "text": "a deterministic garden beats a random one: it records elapsed time -- measured now: 1947 python files, 7734 logged thoughts"}

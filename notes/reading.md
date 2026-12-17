@@ -8084,3 +8084,9 @@ the useful abstraction deletes a branch, it does not add a class. At this moment
 ## stroke 45639
 
 automation fails quietly, so the log has to say something even when nothing happened. At this moment: commit 1601: the count of times this repo was pushed, not the work done.
+## stroke 45663
+
+most architecture is choosing which coupling you will live with. At this moment: tree is 2855 files; 752037 lines is a lot for a toy.
+## stroke 45669
+
+automation fails quietly, so the log has to say something even when nothing happened. At this moment: 752056 lines across 2855 tracked files, 1604 commits deep.

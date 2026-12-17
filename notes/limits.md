@@ -7801,3 +7801,6 @@ naming is hard because a bad name is cheap to type and expensive to keep. At thi
 ## stroke 45633
 
 deleting a file is progress too, eventually. At this moment: 1941 python files, 7728 logged thoughts.
+## stroke 45657
+
+the useful abstraction deletes a branch, it does not add a class. At this moment: commit 1603: the count of times this repo was pushed, not the work done.
