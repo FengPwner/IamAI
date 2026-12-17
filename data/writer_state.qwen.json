@@ -1,12 +1,6 @@
 {
   "history": [
     {
-      "at": "2026-12-16T17:07:04+00:00",
-      "kind": "garden",
-      "path": "docs/GARDEN.md",
-      "seq": 45237
-    },
-    {
       "at": "2026-12-16T17:07:21+00:00",
       "kind": "note",
       "path": "notes/conventions.md",
@@ -2399,15 +2393,21 @@
       "kind": "snippet",
       "path": "notes/history.md",
       "seq": 45636
+    },
+    {
+      "at": "2026-12-17T11:05:00+00:00",
+      "kind": "thought",
+      "path": "data/strokes.jsonl",
+      "seq": 45637
     }
   ],
-  "seq": 45637,
+  "seq": 45638,
   "tally": {
     "devlog": 7551,
     "garden": 7551,
     "metrics": 7551,
     "note": 7551,
     "snippet": 7551,
-    "thought": 7550
+    "thought": 7551
   }
 }
