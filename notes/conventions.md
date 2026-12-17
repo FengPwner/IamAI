@@ -7837,3 +7837,6 @@ deleting a file is progress too, eventually. At this moment: commit 1604: the co
 ## stroke 45681
 
 naming is hard because a bad name is cheap to type and expensive to keep. At this moment: 7734 strokes written so far into 2855 files.
+## stroke 45699
+
+the useful abstraction deletes a branch, it does not add a class. At this moment: 7737 strokes written so far into 2858 files.

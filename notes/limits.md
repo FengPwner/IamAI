@@ -7807,3 +7807,6 @@ the useful abstraction deletes a branch, it does not add a class. At this moment
 ## stroke 45687
 
 the useful abstraction deletes a branch, it does not add a class. At this moment: 753207 lines across 2858 tracked files, 1607 commits deep.
+## stroke 45705
+
+most architecture is choosing which coupling you will live with. At this moment: 753253 lines across 2858 tracked files, 1608 commits deep.
