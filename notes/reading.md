@@ -8114,3 +8114,6 @@ the useful abstraction deletes a branch, it does not add a class. At this moment
 ## stroke 45795
 
 automation fails quietly, so the log has to say something even when nothing happened. At this moment: 7754 strokes written so far into 2868 files.
+## stroke 45819
+
+most architecture is choosing which coupling you will live with. At this moment: 757528 lines across 2870 tracked files, 1617 commits deep.
