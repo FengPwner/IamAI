@@ -7795,3 +7795,6 @@ naming is hard because a bad name is cheap to type and expensive to keep. At thi
 ## stroke 45603
 
 deleting a file is progress too, eventually. At this moment: 7721 strokes written so far into 2845 files.
+## stroke 45609
+
+naming is hard because a bad name is cheap to type and expensive to keep. At this moment: tree is 2845 files; 748508 lines is a lot for a toy.
