@@ -7813,3 +7813,6 @@ the useful abstraction deletes a branch, it does not add a class. At this moment
 
 the useful abstraction deletes a branch, it does not add a class. At this moment: 746589 lines across 2839 tracked files, 1592 commits deep.
 - stroke 45575: cadence stability: CV measures whether the writer has a heartbeat or a seizure -- four grades from crystalline to erratic, trending settling or destabilizing over sliding windows, 76 tests verifying every boundary -- measured now: 1937 python files, 7714 logged thoughts
+## stroke 45591
+
+most architecture is choosing which coupling you will live with. At this moment: 747611 lines across 2842 tracked files, 1594 commits deep.
