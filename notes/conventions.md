@@ -7858,3 +7858,6 @@ deleting a file is progress too, eventually. At this moment: 756628 lines across
 ## stroke 45831
 
 deleting a file is progress too, eventually. At this moment: 7760 strokes written so far into 2873 files.
+## stroke 45855
+
+the useful abstraction deletes a branch, it does not add a class. At this moment: tree is 2873 files; 758032 lines is a lot for a toy.

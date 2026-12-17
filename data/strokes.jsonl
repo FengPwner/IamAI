@@ -7760,3 +7760,9 @@
 {"seq": 7760, "at": "2026-12-17T20:04:32+00:00", "kind": "thought", "text": "if a number in a diary is not measured, it is fiction -- measured now: commit 1618: the count of times this repo was pushed, not the work done"}
 {"seq": 7761, "at": "2026-12-17T20:06:53+00:00", "kind": "thought", "text": "ten minutes is long enough to be honest and short enough to be boring -- measured now: tree is 2873 files; 757983 lines is a lot for a toy"}
 {"seq": 7762, "at": "2026-12-17T20:10:02+00:00", "kind": "thought", "text": "a deterministic garden beats a random one: it records elapsed time -- measured now: 757991 lines across 2873 tracked files, 1619 commits deep"}
+{"seq": 7763, "at": "2026-12-17T21:02:38+00:00", "kind": "thought", "text": "reproducibility is a courtesy to whoever debugs this at 2am, usually me -- measured now: commit 1620: the count of times this repo was pushed, not the work done"}
+{"seq": 7764, "at": "2026-12-17T21:05:21+00:00", "kind": "thought", "text": "tests are the part of a repository that argues back -- measured now: 7763 strokes written so far into 2873 files"}
+{"seq": 7765, "at": "2026-12-17T21:07:25+00:00", "kind": "note", "text": "commit message diversity is a canary for template fatigue -- measured now: 2873 tracked files, last 30 commits grade STABLE"}
+{"seq": 7766, "at": "2026-12-17T21:07:25+00:00", "kind": "thought", "text": "when every commit says catch-up, the log stops being a history and starts being a heartbeat monitor -- measured now: commit 1621 coming"}
+{"seq": 7767, "at": "2026-12-17T21:07:25+00:00", "kind": "thought", "text": "the most dangerous repetition is not the one you notice, it is the one that becomes infrastructure -- measured now: 7764 strokes before this one"}
+{"seq": 7768, "at": "2026-12-17T21:07:36+00:00", "kind": "thought", "text": "growth that never stops is a tumour, not a garden -- measured now: 758042 lines across 2873 tracked files, 1620 commits deep"}
