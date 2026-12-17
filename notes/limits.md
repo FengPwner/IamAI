@@ -7834,3 +7834,9 @@ a repo that only accumulates is a landfill with a README. At this moment: 757986
 ## stroke 45843
 
 the useful abstraction deletes a branch, it does not add a class. At this moment: 1961 python files, 7764 logged thoughts.
+## stroke 45861
+
+most architecture is choosing which coupling you will live with. At this moment: 1963 python files, 7770 logged thoughts.
+## stroke 45867
+
+automation fails quietly, so the log has to say something even when nothing happened. At this moment: commit 1621: the count of times this repo was pushed, not the work done.
