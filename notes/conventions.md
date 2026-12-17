@@ -7794,3 +7794,6 @@ automation fails quietly, so the log has to say something even when nothing happ
 ## stroke 45471
 
 automation fails quietly, so the log has to say something even when nothing happened. At this moment: 7697 strokes written so far into 2830 files.
+## stroke 45489
+
+deleting a file is progress too, eventually. At this moment: 7700 strokes written so far into 2832 files.
