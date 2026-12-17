@@ -7785,3 +7785,6 @@ commit history is the only honest documentation because it cannot be backdated. 
 ## stroke 45417
 
 the useful abstraction deletes a branch, it does not add a class. At this moment: tree is 2824 files; 742703 lines is a lot for a toy.
+## stroke 45435
+
+most architecture is choosing which coupling you will live with. At this moment: tree is 2827 files; 743234 lines is a lot for a toy.
