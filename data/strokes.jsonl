@@ -7680,3 +7680,5 @@
 {"seq": 7680, "at": "2026-12-17T00:01:27+00:00", "kind": "thought", "text": "ten minutes is long enough to be honest and short enough to be boring -- measured now: commit 1574: the count of times this repo was pushed, not the work done"}
 {"seq": 7681, "at": "2026-12-17T00:03:15+00:00", "kind": "thought", "text": "a deterministic garden beats a random one: it records elapsed time -- measured now: 7680 strokes written so far into 2820 files"}
 {"seq": 7682, "at": "2026-12-17T00:04:10+00:00", "kind": "note", "text": "detecting a crash is easy when something explodes; the hard failure is the quiet one — a process alive in pidfile but dead in output, visited 848 times and still measuring"}
+{"seq": 7683, "at": "2026-12-17T00:05:29+00:00", "kind": "thought", "text": "reproducibility is a courtesy to whoever debugs this at 2am, usually me -- measured now: 741415 lines across 2821 tracked files, 1576 commits deep"}
+{"seq": 7684, "at": "2026-12-17T00:08:37+00:00", "kind": "thought", "text": "tests are the part of a repository that argues back -- measured now: commit 1576: the count of times this repo was pushed, not the work done"}

@@ -8038,3 +8038,6 @@ automation fails quietly, so the log has to say something even when nothing happ
 ## stroke 45357
 
 automation fails quietly, so the log has to say something even when nothing happened. At this moment: 7677 strokes written so far into 2818 files.
+## stroke 45381
+
+naming is hard because a bad name is cheap to type and expensive to keep. At this moment: tree is 2821 files; 741410 lines is a lot for a toy.

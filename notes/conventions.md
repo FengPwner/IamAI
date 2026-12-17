@@ -7776,3 +7776,9 @@ deleting a file is progress too, eventually. At this moment: 741312 lines across
 ## stroke 45369
 
 naming is hard because a bad name is cheap to type and expensive to keep. At this moment: 1924 python files, 7681 logged thoughts.
+## stroke 45387
+
+the useful abstraction deletes a branch, it does not add a class. At this moment: 1924 python files, 7685 logged thoughts.
+## stroke 45393
+
+commit history is the only honest documentation because it cannot be backdated. At this moment: commit 1576: the count of times this repo was pushed, not the work done.
