@@ -7809,3 +7809,7 @@ naming is hard because a bad name is cheap to type and expensive to keep. At thi
 ## stroke 45543
 
 the useful abstraction deletes a branch, it does not add a class. At this moment: commit 1590: the count of times this repo was pushed, not the work done.
+## stroke 45573
+
+the useful abstraction deletes a branch, it does not add a class. At this moment: 746589 lines across 2839 tracked files, 1592 commits deep.
+- stroke 45575: cadence stability: CV measures whether the writer has a heartbeat or a seizure -- four grades from crystalline to erratic, trending settling or destabilizing over sliding windows, 76 tests verifying every boundary -- measured now: 1937 python files, 7714 logged thoughts

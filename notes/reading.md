@@ -8071,3 +8071,7 @@ naming is hard because a bad name is cheap to type and expensive to keep. At thi
 ## stroke 45561
 
 deleting a file is progress too, eventually. At this moment: commit 1591: the count of times this repo was pushed, not the work done.
+## stroke 45567
+
+naming is hard because a bad name is cheap to type and expensive to keep. At this moment: 7713 strokes written so far into 2839 files.
+- stroke 7714: cadence stability: CV measures whether the writer has a heartbeat or a seizure -- four grades from crystalline to erratic, trending settling or destabilizing over sliding windows, 76 tests verifying every boundary. At this moment: 7714 strokes written so far into 2842 files
