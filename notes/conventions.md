@@ -7800,3 +7800,9 @@ deleting a file is progress too, eventually. At this moment: 7700 strokes writte
 ## stroke 45495
 
 naming is hard because a bad name is cheap to type and expensive to keep. At this moment: tree is 2832 files; 744827 lines is a lot for a toy.
+## stroke 45519
+
+deleting a file is progress too, eventually. At this moment: 1932 python files, 7707 logged thoughts.
+## stroke 45525
+
+naming is hard because a bad name is cheap to type and expensive to keep. At this moment: commit 1588: the count of times this repo was pushed, not the work done.
