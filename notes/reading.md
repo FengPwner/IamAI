@@ -8213,3 +8213,6 @@ commit history is the only honest documentation because it cannot be backdated. 
 ## stroke 46371
 
 deleting a file is progress too, eventually. At this moment: 775537 lines across 2928 tracked files, 1673 commits deep.
+## stroke 46389
+
+a repo that only accumulates is a landfill with a README. At this moment: 775684 lines across 2930 tracked files, 1675 commits deep.
