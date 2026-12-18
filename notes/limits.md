@@ -7912,3 +7912,6 @@ commit history is the only honest documentation because it cannot be backdated. 
 ## stroke 46305
 
 a repo that only accumulates is a landfill with a README. At this moment: 7846 strokes written so far into 2921 files.
+## stroke 46329
+
+most architecture is choosing which coupling you will live with. At this moment: tree is 2924 files; 774847 lines is a lot for a toy.
