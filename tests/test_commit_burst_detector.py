@@ -1,4 +1,11 @@
-"""Tests for iamai.commit_burst_detector — burst detection from commit gaps."""
+"""Tests for the FIRST-GENERATION iamai.commit_burst_detector API.
+
+Retired by caretaker visit 855, which rewrote the module around burst_index()
+/ burst_report() and moved a complete 64-test suite for the new API to
+tools/test_commit_burst_detector.py. This file still imports the old Burst
+dataclass and burst_summary helper; skipped wholesale so the ghost does not
+fail collection. Restore a compatibility shim here if the old API returns.
+"""
 
 from __future__ import annotations
 
@@ -6,6 +13,12 @@ import sys
 from pathlib import Path
 
 import pytest
+
+pytest.skip(
+    "commit_burst_detector was rewritten by visit 855; new API tested in "
+    "tools/test_commit_burst_detector.py",
+    allow_module_level=True,
+)
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 

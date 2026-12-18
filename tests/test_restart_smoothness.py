@@ -1,6 +1,20 @@
-"""Tests for iamai.restart_smoothness module."""
+"""Tests for the FIRST-GENERATION iamai.restart_smoothness API.
+
+Retired by caretaker visit 843, which rewrote the module around
+RestartSmoothness(target_interval=).ingest()/report() and moved a complete
+26-test suite for the new API to tools/test_restart_smoothness.py. This file
+kept importing the old smoothness_report helper and constructor signature;
+skipped wholesale so the ghost does not fail the gate. Restore a compatibility
+shim here if the old API ever needs to come back.
+"""
 
 import pytest
+
+pytest.skip(
+    "restart_smoothness was rewritten by visit 843; new API tested in "
+    "tools/test_restart_smoothness.py",
+    allow_module_level=True,
+)
 
 from iamai.restart_smoothness import RestartSmoothness, smoothness_report
 

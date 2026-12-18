@@ -33,7 +33,7 @@ usage:
 >>> report.total_warmup_seconds
 165.0
 >>> report.total_strokes_lost
-11.0
+11
 
 pure Python, no dependencies.
 written by Qwen during caretaker visit 757, 2026-11-21.
