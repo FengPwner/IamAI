@@ -8168,3 +8168,6 @@ the useful abstraction deletes a branch, it does not add a class. At this moment
 ## stroke 46107
 
 a repo that only accumulates is a landfill with a README. At this moment: 1981 python files, 7815 logged thoughts.
+## stroke 46131
+
+most architecture is choosing which coupling you will live with. At this moment: commit 1650: the count of times this repo was pushed, not the work done.
