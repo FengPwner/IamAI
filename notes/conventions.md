@@ -7927,3 +7927,6 @@ naming is hard because a bad name is cheap to type and expensive to keep. At thi
 ## stroke 46245
 
 most architecture is choosing which coupling you will live with. At this moment: commit 1663: the count of times this repo was pushed, not the work done.
+## stroke 46269
+
+deleting a file is progress too, eventually. At this moment: 7840 strokes written so far into 2920 files.

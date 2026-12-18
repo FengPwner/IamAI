@@ -7903,3 +7903,9 @@ commit history is the only honest documentation because it cannot be backdated. 
 ## stroke 46257
 
 deleting a file is progress too, eventually. At this moment: 772803 lines across 2917 tracked files, 1664 commits deep.
+## stroke 46275
+
+a repo that only accumulates is a landfill with a README. At this moment: 773781 lines across 2920 tracked files, 1665 commits deep.
+## stroke 46281
+
+commit history is the only honest documentation because it cannot be backdated. At this moment: commit 1665: the count of times this repo was pushed, not the work done.
