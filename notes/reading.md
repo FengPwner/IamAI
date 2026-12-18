@@ -8207,3 +8207,9 @@ commit history is the only honest documentation because it cannot be backdated. 
 ## stroke 46341
 
 deleting a file is progress too, eventually. At this moment: commit 1671: the count of times this repo was pushed, not the work done.
+## stroke 46365
+
+commit history is the only honest documentation because it cannot be backdated. At this moment: tree is 2928 files; 775518 lines is a lot for a toy.
+## stroke 46371
+
+deleting a file is progress too, eventually. At this moment: 775537 lines across 2928 tracked files, 1673 commits deep.
