@@ -8135,3 +8135,6 @@ deleting a file is progress too, eventually. At this moment: commit 1626: the co
 ## stroke 45921
 
 a repo that only accumulates is a landfill with a README. At this moment: commit 1628: the count of times this repo was pushed, not the work done.
+## stroke 45927
+
+the useful abstraction deletes a branch, it does not add a class. At this moment: 7779 strokes written so far into 2883 files.
