@@ -7873,3 +7873,9 @@ a repo that only accumulates is a landfill with a README. At this moment: tree i
 ## stroke 45933
 
 most architecture is choosing which coupling you will live with. At this moment: 760131 lines across 2883 tracked files, 1629 commits deep.
+## stroke 45939
+
+automation fails quietly, so the log has to say something even when nothing happened. At this moment: 1969 python files, 7783 logged thoughts.
+## stroke 45957
+
+deleting a file is progress too, eventually. At this moment: 1969 python files, 7786 logged thoughts.
