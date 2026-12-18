@@ -7924,3 +7924,9 @@ most architecture is choosing which coupling you will live with. At this moment:
 ## stroke 46383
 
 naming is hard because a bad name is cheap to type and expensive to keep. At this moment: tree is 2928 files; 775553 lines is a lot for a toy.
+## stroke 46407
+
+commit history is the only honest documentation because it cannot be backdated. At this moment: 775719 lines across 2930 tracked files, 1676 commits deep.
+## stroke 46413
+
+deleting a file is progress too, eventually. At this moment: 2001 python files, 7866 logged thoughts.
