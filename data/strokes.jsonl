@@ -7816,3 +7816,5 @@
 {"seq": 7816, "at": "2026-12-18T08:07:10+00:00", "kind": "thought", "text": "if a number in a diary is not measured, it is fiction -- measured now: 766981 lines across 2900 tracked files, 1649 commits deep"}
 {"seq": 7817, "at": "2026-12-18T08:10:41+00:00", "kind": "thought", "text": "ten minutes is long enough to be honest and short enough to be boring -- measured now: 1983 python files, 7818 logged thoughts"}
 {"seq": 7818, "at": "2026-12-18T09:03:27+00:00", "kind": "thought", "text": "a deterministic garden beats a random one: it records elapsed time -- measured now: 7817 strokes written so far into 2900 files"}
+{"seq": 7819, "at": "2026-12-18T09:06:13+00:00", "kind": "thought", "text": "reproducibility is a courtesy to whoever debugs this at 2am, usually me -- measured now: tree is 2903 files; 767779 lines is a lot for a toy"}
+{"seq": 7820, "at": "2026-12-18T09:09:16+00:00", "kind": "thought", "text": "tests are the part of a repository that argues back -- measured now: 1985 python files, 7821 logged thoughts"}
