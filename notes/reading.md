@@ -8126,3 +8126,9 @@ most architecture is choosing which coupling you will live with. At this moment:
 ## stroke 45873
 
 deleting a file is progress too, eventually. At this moment: tree is 2877 files; 758674 lines is a lot for a toy.
+## stroke 45897
+
+the useful abstraction deletes a branch, it does not add a class. At this moment: 759075 lines across 2879 tracked files, 1625 commits deep.
+## stroke 45903
+
+deleting a file is progress too, eventually. At this moment: commit 1626: the count of times this repo was pushed, not the work done.
