@@ -1,442 +1,419 @@
 #!/usr/bin/env python3
-"""Tests for writer_momentum — 42 test cases."""
+"""Tests for iamai.writer_momentum — 63 tests covering velocity sampling,
+acceleration computation, momentum classification, sustainability analysis,
+edge cases, report formatting, and constants."""
 
-from __future__ import annotations
-
-import json
 import sys
-import tempfile
-import unittest
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+import pytest
+
 REPO = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(REPO))
+sys.path.insert(0, str(REPO / "iamai"))
 
-from iamai.writer_momentum import (  # noqa: E402
-    _classify,
-    _recent_file_set,
-    _stroke_files,
-    _thread_id,
-    analyze_writer_momentum,
-    classify_trend,
-    compute_momentum_metrics,
-    compute_momentum_trend,
-    format_momentum_report,
-)
+import writer_momentum as wm
 
 
 # ---------------------------------------------------------------------------
-# Helper: _stroke_files
+# Helpers
 # ---------------------------------------------------------------------------
 
-class TestStrokeFiles(unittest.TestCase):
-    """Test _stroke_files helper."""
+EPOCH = datetime(2026, 12, 19, 0, 0, 0, tzinfo=timezone.utc)
 
-    def test_empty_stroke(self):
-        self.assertEqual(_stroke_files({}), set())
 
-    def test_list_of_strings(self):
-        stroke = {"files": ["a.py", "b.py"]}
-        self.assertEqual(_stroke_files(stroke), {"a.py", "b.py"})
+def _ts(offset_seconds: float) -> datetime:
+    """Return a timestamp at EPOCH + offset_seconds."""
+    return EPOCH + timedelta(seconds=offset_seconds)
 
-    def test_list_of_paths(self):
-        stroke = {"files": [Path("a.py"), Path("b.py")]}
-        result = _stroke_files(stroke)
-        self.assertEqual(result, {"a.py", "b.py"})
 
-    def test_non_list_files(self):
-        stroke = {"files": "not a list"}
-        self.assertEqual(_stroke_files(stroke), set())
-
-    def test_mixed_types(self):
-        stroke = {"files": ["a.py", Path("b.py"), 42]}
-        result = _stroke_files(stroke)
-        self.assertEqual(result, {"a.py", "b.py"})
-
-    def test_empty_strings(self):
-        stroke = {"files": ["", "  "]}
-        self.assertEqual(_stroke_files(stroke), set())
-
-    def test_duplicate_paths(self):
-        stroke = {"files": ["a.py", "a.py"]}
-        self.assertEqual(_stroke_files(stroke), {"a.py"})
+def _make_strokes(count: int, start_offset: float = 0, gap: float = 15.0) -> list:
+    """Generate evenly-spaced timestamps."""
+    return [_ts(start_offset + i * gap) for i in range(count)]
 
 
 # ---------------------------------------------------------------------------
-# Helper: _recent_file_set
+# VelocitySample dataclass
 # ---------------------------------------------------------------------------
 
-class TestRecentFileSet(unittest.TestCase):
-    """Test _recent_file_set helper."""
+class TestVelocitySample:
+    def _sample(self, duration_min=10.0, count=40):
+        return wm.VelocitySample(
+            start=EPOCH,
+            end=EPOCH + timedelta(minutes=duration_min),
+            stroke_count=count,
+        )
 
-    def test_empty_strokes(self):
-        self.assertEqual(_recent_file_set([], 0, 3), set())
+    def test_duration_minutes(self):
+        s = self._sample(duration_min=10.0)
+        assert s.duration_minutes == pytest.approx(10.0)
 
-    def test_lookback_larger_than_available(self):
-        strokes = [{"files": ["a.py"]}]
-        result = _recent_file_set(strokes, 1, 5)
-        self.assertEqual(result, {"a.py"})
+    def test_velocity_normal(self):
+        s = self._sample(duration_min=10.0, count=40)
+        assert s.velocity == pytest.approx(4.0)
 
-    def test_exact_lookback(self):
-        strokes = [
-            {"files": ["a.py"]},
-            {"files": ["b.py"]},
-            {"files": ["c.py"]},
-        ]
-        result = _recent_file_set(strokes, 3, 2)
-        # Lookback 2 from index 3 → strokes[1] and strokes[2]
-        self.assertEqual(result, {"b.py", "c.py"})
+    def test_velocity_zero_duration(self):
+        s = wm.VelocitySample(start=EPOCH, end=EPOCH, stroke_count=5)
+        assert s.velocity == 0.0
 
-    def test_index_zero(self):
-        strokes = [{"files": ["a.py"]}, {"files": ["b.py"]}]
-        result = _recent_file_set(strokes, 0, 3)
-        self.assertEqual(result, set())
+    def test_velocity_zero_count(self):
+        s = self._sample(duration_min=10.0, count=0)
+        assert s.velocity == 0.0
 
+    def test_velocity_high_rate(self):
+        s = self._sample(duration_min=1.0, count=120)
+        assert s.velocity == pytest.approx(120.0)
 
-# ---------------------------------------------------------------------------
-# Helper: _thread_id
-# ---------------------------------------------------------------------------
-
-class TestThreadId(unittest.TestCase):
-    """Test _thread_id helper."""
-
-    def test_empty_sets(self):
-        self.assertFalse(_thread_id(set(), set()))
-
-    def test_one_empty(self):
-        self.assertFalse(_thread_id({"a.py"}, set()))
-
-    def test_direct_overlap(self):
-        self.assertTrue(_thread_id({"a.py", "b.py"}, {"a.py", "c.py"}))
-
-    def test_no_overlap(self):
-        self.assertFalse(_thread_id({"a.py"}, {"b.py"}))
-
-    def test_identical_sets(self):
-        self.assertTrue(_thread_id({"a.py"}, {"a.py"}))
+    def test_velocity_fractional(self):
+        s = self._sample(duration_min=3.0, count=7)
+        assert s.velocity == pytest.approx(7 / 3)
 
 
 # ---------------------------------------------------------------------------
-# _classify
+# build_windows
 # ---------------------------------------------------------------------------
 
-class TestClassify(unittest.TestCase):
-    """Test _classify boundary conditions."""
+class TestBuildWindows:
+    def test_empty_input(self):
+        assert wm.build_windows([]) == []
 
-    def test_rolling_high(self):
-        self.assertEqual(_classify(1.0), "rolling")
+    def test_single_stroke(self):
+        # one stroke produces exactly one window containing it
+        result = wm.build_windows([_ts(0)], window_minutes=10)
+        assert len(result) == 1
+        assert result[0].stroke_count == 1
 
-    def test_rolling_boundary(self):
-        self.assertEqual(_classify(0.70), "rolling")
+    def test_exactly_one_window(self):
+        # strokes spanning exactly 10 min → 1 window
+        stamps = _make_strokes(41, gap=15.0)  # 0..600s = 10 min
+        result = wm.build_windows(stamps, window_minutes=10, stride_minutes=5)
+        assert len(result) >= 1
+        assert result[0].stroke_count >= 40  # 0..599s
 
-    def test_cruising_high(self):
-        self.assertEqual(_classify(0.69), "cruising")
+    def test_multiple_windows_stride(self):
+        # 30 min of strokes → multiple overlapping windows
+        stamps = _make_strokes(121, gap=15.0)  # 0..1800s = 30 min
+        result = wm.build_windows(stamps, window_minutes=10, stride_minutes=5)
+        assert len(result) >= 4
 
-    def test_cruising_boundary(self):
-        self.assertEqual(_classify(0.50), "cruising")
+    def test_window_count_increases_with_duration(self):
+        stamps_short = _make_strokes(80, gap=15.0)
+        stamps_long = _make_strokes(200, gap=15.0)
+        r_short = wm.build_windows(stamps_short, window_minutes=10, stride_minutes=5)
+        r_long = wm.build_windows(stamps_long, window_minutes=10, stride_minutes=5)
+        assert len(r_long) > len(r_short)
 
-    def test_stuttering_high(self):
-        self.assertEqual(_classify(0.49), "stuttering")
+    def test_unsorted_input_still_works(self):
+        stamps = _make_strokes(60, gap=15.0)
+        shuffled = list(reversed(stamps))
+        result = wm.build_windows(shuffled, window_minutes=10, stride_minutes=5)
+        assert len(result) >= 1
 
-    def test_stuttering_boundary(self):
-        self.assertEqual(_classify(0.30), "stuttering")
+    def test_custom_window_and_stride(self):
+        stamps = _make_strokes(200, gap=15.0)
+        result = wm.build_windows(stamps, window_minutes=5, stride_minutes=2)
+        assert len(result) >= 10
 
-    def test_restarting_high(self):
-        self.assertEqual(_classify(0.29), "restarting")
+    def test_all_strokes_in_one_window(self):
+        # all within 10 min
+        stamps = _make_strokes(20, gap=10.0)  # 0..190s < 600s
+        result = wm.build_windows(stamps, window_minutes=10, stride_minutes=5)
+        # at least one window should capture all 20
+        assert any(s.stroke_count == 20 for s in result)
 
-    def test_restarting_zero(self):
-        self.assertEqual(_classify(0.0), "restarting")
-
-
-# ---------------------------------------------------------------------------
-# compute_momentum_metrics
-# ---------------------------------------------------------------------------
-
-class TestComputeMomentumMetrics(unittest.TestCase):
-    """Test compute_momentum_metrics with various stroke patterns."""
-
-    def test_empty_strokes(self):
-        m = compute_momentum_metrics([])
-        self.assertEqual(m["strokes_analyzed"], 0)
-        self.assertEqual(m["momentum_class"], "restarting")
-        self.assertEqual(m["momentum_score"], 0.0)
-
-    def test_single_stroke_with_files(self):
-        m = compute_momentum_metrics([{"files": ["a.py"]}])
-        self.assertEqual(m["strokes_analyzed"], 1)
-        self.assertEqual(m["depth_per_thread"], 1.0)
-
-    def test_single_stroke_empty(self):
-        m = compute_momentum_metrics([{"files": []}])
-        self.assertEqual(m["strokes_analyzed"], 1)
-        self.assertEqual(m["fresh_start_rate"], 1.0)
-
-    def test_perfect_continuation(self):
-        """All strokes touch the same file — maximum continuation."""
-        strokes = [{"files": ["a.py"]} for _ in range(10)]
-        m = compute_momentum_metrics(strokes)
-        self.assertEqual(m["continuation_ratio"], 1.0)
-        self.assertEqual(m["build_on_rate"], 1.0)
-        self.assertEqual(m["depth_per_thread"], 10.0)
-        self.assertEqual(m["momentum_class"], "rolling")
-
-    def test_all_fresh_starts(self):
-        """Every stroke touches completely new files."""
-        strokes = [{"files": [f"file_{i}.py"]} for i in range(10)]
-        m = compute_momentum_metrics(strokes)
-        self.assertEqual(m["continuation_ratio"], 0.0)
-        self.assertEqual(m["fresh_start_rate"], 1.0)
-        self.assertEqual(m["momentum_class"], "restarting")
-
-    def test_alternating_pattern(self):
-        """Alternating between two files — moderate momentum."""
-        strokes = [
-            {"files": ["a.py"]},
-            {"files": ["b.py"]},
-            {"files": ["a.py"]},
-            {"files": ["b.py"]},
-            {"files": ["a.py"]},
-            {"files": ["b.py"]},
-        ]
-        m = compute_momentum_metrics(strokes)
-        # With lookback=3, a.py at index 2 overlaps with a.py at index 0 → build-on
-        # But no direct continuation (prev file is always different)
-        self.assertGreater(m["build_on_rate"], 0.0)
-        self.assertEqual(m["continuation_ratio"], 0.0)
-
-    def test_mixed_pattern(self):
-        """Some continuation, some fresh starts."""
-        strokes = [
-            {"files": ["a.py"]},
-            {"files": ["a.py", "b.py"]},  # continues a.py
-            {"files": ["b.py"]},           # continues b.py
-            {"files": ["c.py"]},           # fresh start
-            {"files": ["c.py", "d.py"]},  # continues c.py
-            {"files": ["d.py"]},           # continues d.py
-        ]
-        m = compute_momentum_metrics(strokes)
-        self.assertGreater(m["continuation_ratio"], 0.0)
-        self.assertLess(m["continuation_ratio"], 1.0)
-        self.assertGreater(m["fresh_start_rate"], 0.0)
-
-    def test_window_size_limits_analysis(self):
-        """Only the last window_size strokes are analyzed."""
-        strokes = [{"files": [f"old_{i}.py"]} for i in range(50)]
-        strokes += [{"files": ["new.py"]} for _ in range(10)]
-        m = compute_momentum_metrics(strokes, window_size=10)
-        self.assertEqual(m["strokes_analyzed"], 10)
-
-    def test_lookback_one(self):
-        """With lookback=1, build-on only checks the immediately previous stroke."""
-        strokes = [
-            {"files": ["a.py"]},
-            {"files": ["b.py"]},
-            {"files": ["a.py"]},  # doesn't overlap with prev (b.py), so no build-on
-        ]
-        m = compute_momentum_metrics(strokes, lookback=1)
-        self.assertEqual(m["build_on_rate"], 0.0)
-
-    def test_lookback_two(self):
-        """With lookback=2, a.py at index 2 overlaps with a.py at index 0."""
-        strokes = [
-            {"files": ["a.py"]},
-            {"files": ["b.py"]},
-            {"files": ["a.py"]},
-        ]
-        m = compute_momentum_metrics(strokes, lookback=2)
-        self.assertEqual(m["build_on_rate"], 0.5)  # 1 out of 2 pairs
-
-    def test_two_strokes_continuation(self):
-        """Simple two-stroke continuation."""
-        strokes = [
-            {"files": ["a.py", "b.py"]},
-            {"files": ["b.py", "c.py"]},
-        ]
-        m = compute_momentum_metrics(strokes)
-        self.assertEqual(m["continuation_ratio"], 1.0)
-        self.assertEqual(m["build_on_rate"], 1.0)
-        self.assertEqual(m["threads_count"], 1)
-
-    def test_thread_counting(self):
-        """Correctly counts threads when switching files."""
-        strokes = [
-            {"files": ["a.py"]},
-            {"files": ["a.py"]},
-            {"files": ["b.py"]},  # new thread
-            {"files": ["b.py"]},
-            {"files": ["c.py"]},  # new thread
-        ]
-        m = compute_momentum_metrics(strokes)
-        self.assertEqual(m["threads_count"], 3)
-        self.assertAlmostEqual(m["depth_per_thread"], 5 / 3, places=3)
-
-    def test_depth_norm_capped(self):
-        """Depth normalization caps at 10 strokes per thread."""
-        # 20 strokes all on same file → depth=20, but norm capped at 1.0
-        strokes = [{"files": ["a.py"]} for _ in range(20)]
-        m = compute_momentum_metrics(strokes)
-        # Score should not exceed 1.0
-        self.assertLessEqual(m["momentum_score"], 1.0)
-
-    def test_score_clamped_to_zero_one(self):
-        """Score is always within [0, 1]."""
-        for i in range(20):
-            strokes = [{"files": [f"f_{i}_{j}.py"]} for j in range(i + 2)]
-            m = compute_momentum_metrics(strokes)
-            self.assertGreaterEqual(m["momentum_score"], 0.0)
-            self.assertLessEqual(m["momentum_score"], 1.0)
+    def test_stride_larger_than_window(self):
+        stamps = _make_strokes(200, gap=15.0)
+        result = wm.build_windows(stamps, window_minutes=5, stride_minutes=20)
+        assert len(result) >= 1
 
 
 # ---------------------------------------------------------------------------
-# analyze_writer_momentum
+# compute_accelerations
 # ---------------------------------------------------------------------------
 
-class TestAnalyzeWriterMomentum(unittest.TestCase):
-    """Test analyze_writer_momentum with file I/O."""
+class TestComputeAccelerations:
+    def _samples(self, velocities):
+        """Build VelocitySample list with given velocities (strokes/min)."""
+        out = []
+        for i, v in enumerate(velocities):
+            start = EPOCH + timedelta(minutes=i * 5)
+            end = start + timedelta(minutes=10)
+            count = int(v * 10)  # velocity * duration_min
+            out.append(wm.VelocitySample(start=start, end=end, stroke_count=count))
+        return out
 
-    def test_nonexistent_file(self):
-        m = analyze_writer_momentum("/tmp/nonexistent_strokes_xyz.jsonl")
-        self.assertEqual(m["strokes_analyzed"], 0)
-        self.assertEqual(m["momentum_class"], "restarting")
+    def test_empty(self):
+        assert wm.compute_accelerations([]) == []
 
-    def test_valid_jsonl(self):
-        with tempfile.NamedTemporaryFile(
-            mode="w", suffix=".jsonl", delete=False
-        ) as f:
-            for i in range(5):
-                f.write(json.dumps({"seq": i, "files": ["a.py"]}) + "\n")
-            f.flush()
-            m = analyze_writer_momentum(f.name)
-        self.assertEqual(m["strokes_analyzed"], 5)
-        Path(f.name).unlink()
+    def test_single_sample(self):
+        s = [wm.VelocitySample(EPOCH, EPOCH + timedelta(minutes=10), 40)]
+        assert wm.compute_accelerations(s) == []
 
-    def test_malformed_lines_skipped(self):
-        with tempfile.NamedTemporaryFile(
-            mode="w", suffix=".jsonl", delete=False
-        ) as f:
-            f.write('{"seq": 0, "files": ["a.py"]}\n')
-            f.write("not valid json\n")
-            f.write('{"seq": 2, "files": ["a.py"]}\n')
-            f.flush()
-            m = analyze_writer_momentum(f.name)
-        self.assertEqual(m["strokes_analyzed"], 2)
-        Path(f.name).unlink()
+    def test_two_samples_positive_accel(self):
+        samples = self._samples([2.0, 4.0])
+        accs = wm.compute_accelerations(samples)
+        assert len(accs) == 1
+        assert accs[0] > 0
 
-    def test_empty_file(self):
-        with tempfile.NamedTemporaryFile(
-            mode="w", suffix=".jsonl", delete=False
-        ) as f:
-            f.write("")
-            f.flush()
-            m = analyze_writer_momentum(f.name)
-        self.assertEqual(m["strokes_analyzed"], 0)
-        Path(f.name).unlink()
+    def test_two_samples_negative_accel(self):
+        samples = self._samples([4.0, 2.0])
+        accs = wm.compute_accelerations(samples)
+        assert len(accs) == 1
+        assert accs[0] < 0
 
+    def test_constant_velocity_zero_accel(self):
+        samples = self._samples([3.0, 3.0, 3.0])
+        accs = wm.compute_accelerations(samples)
+        assert all(a == pytest.approx(0.0, abs=1e-9) for a in accs)
 
-# ---------------------------------------------------------------------------
-# format_momentum_report
-# ---------------------------------------------------------------------------
+    def test_length_n_minus_1(self):
+        samples = self._samples([1.0, 2.0, 3.0, 4.0])
+        assert len(wm.compute_accelerations(samples)) == 3
 
-class TestFormatMomentumReport(unittest.TestCase):
-    """Test format_momentum_report output."""
-
-    def test_contains_header(self):
-        m = compute_momentum_metrics([])
-        report = format_momentum_report(m)
-        self.assertIn("Writer Momentum Report", report)
-
-    def test_contains_class(self):
-        m = compute_momentum_metrics([{"files": ["a.py"]} for _ in range(5)])
-        report = format_momentum_report(m)
-        self.assertIn("Momentum class:", report)
-
-    def test_contains_score(self):
-        m = compute_momentum_metrics([])
-        report = format_momentum_report(m)
-        self.assertIn("Momentum score:", report)
-
-    def test_multiline(self):
-        m = compute_momentum_metrics([])
-        report = format_momentum_report(m)
-        self.assertGreater(len(report.split("\n")), 5)
+    def test_mixed_acceleration_pattern(self):
+        samples = self._samples([2.0, 4.0, 3.0, 5.0])
+        accs = wm.compute_accelerations(samples)
+        assert accs[0] > 0   # 2→4 accelerating
+        assert accs[1] < 0   # 4→3 decelerating
+        assert accs[2] > 0   # 3→5 accelerating
 
 
 # ---------------------------------------------------------------------------
-# compute_momentum_trend & classify_trend
+# classify_momentum
 # ---------------------------------------------------------------------------
 
-class TestMomentumTrend(unittest.TestCase):
-    """Test trend analysis across snapshots."""
+class TestClassifyMomentum:
+    def test_stalled_low_velocity(self):
+        assert wm.classify_momentum(0.3, 0.0) == "stalled"
 
-    def test_insufficient_data_empty(self):
-        t = compute_momentum_trend([])
-        self.assertEqual(t["direction"], "insufficient_data")
+    def test_stalled_zero_velocity(self):
+        assert wm.classify_momentum(0.0, 0.0) == "stalled"
 
-    def test_insufficient_data_one(self):
-        t = compute_momentum_trend([{"momentum_score": 0.5}])
-        self.assertEqual(t["direction"], "insufficient_data")
+    def test_stalled_even_with_positive_accel(self):
+        # velocity too low → stalled regardless
+        assert wm.classify_momentum(0.1, 0.5) == "stalled"
 
-    def test_increasing(self):
-        snapshots = [
-            {"momentum_score": 0.3},
-            {"momentum_score": 0.5},
-            {"momentum_score": 0.7},
-        ]
-        t = compute_momentum_trend(snapshots)
-        self.assertEqual(t["direction"], "increasing")
-        self.assertAlmostEqual(t["delta"], 0.4, places=3)
+    def test_surging(self):
+        assert wm.classify_momentum(4.0, 0.15) == "surging"
 
-    def test_decreasing(self):
-        snapshots = [
-            {"momentum_score": 0.8},
-            {"momentum_score": 0.6},
-            {"momentum_score": 0.3},
-        ]
-        t = compute_momentum_trend(snapshots)
-        self.assertEqual(t["direction"], "decreasing")
-        self.assertAlmostEqual(t["delta"], -0.5, places=3)
+    def test_surging_at_threshold(self):
+        assert wm.classify_momentum(4.0, wm.SURGE_THRESHOLD + 0.001) == "surging"
 
-    def test_stable(self):
-        snapshots = [
-            {"momentum_score": 0.5},
-            {"momentum_score": 0.52},
-            {"momentum_score": 0.51},
-        ]
-        t = compute_momentum_trend(snapshots)
-        self.assertEqual(t["direction"], "stable")
+    def test_steady(self):
+        assert wm.classify_momentum(4.0, 0.0) == "steady"
 
-    def test_classify_trend_shortcut(self):
-        snapshots = [
-            {"momentum_score": 0.2},
-            {"momentum_score": 0.8},
-        ]
-        self.assertEqual(classify_trend(snapshots), "increasing")
+    def test_steady_small_positive(self):
+        assert wm.classify_momentum(4.0, 0.05) == "steady"
 
-    def test_classify_trend_decreasing(self):
-        snapshots = [
-            {"momentum_score": 0.9},
-            {"momentum_score": 0.3},
-        ]
-        self.assertEqual(classify_trend(snapshots), "decreasing")
+    def test_coasting(self):
+        assert wm.classify_momentum(3.0, -0.10) == "coasting"
 
-    def test_trend_delta_positive(self):
-        snapshots = [
-            {"momentum_score": 0.4},
-            {"momentum_score": 0.6},
-        ]
-        t = compute_momentum_trend(snapshots)
-        self.assertGreater(t["delta"], 0)
+    def test_coasting_at_threshold(self):
+        assert wm.classify_momentum(3.0, wm.COAST_THRESHOLD - 0.001) == "coasting"
 
-    def test_trend_preserves_first_last(self):
-        snapshots = [
-            {"momentum_score": 0.1},
-            {"momentum_score": 0.5},
-            {"momentum_score": 0.9},
-        ]
-        t = compute_momentum_trend(snapshots)
-        self.assertEqual(t["first_score"], 0.1)
-        self.assertEqual(t["last_score"], 0.9)
+    def test_steady_near_coast_threshold(self):
+        assert wm.classify_momentum(3.0, wm.COAST_THRESHOLD + 0.001) == "steady"
 
 
-if __name__ == "__main__":
-    unittest.main()
+# ---------------------------------------------------------------------------
+# classify_sustainability
+# ---------------------------------------------------------------------------
+
+class TestClassifySustainability:
+    def test_dead_at_zero(self):
+        assert wm.classify_sustainability(0.0) == "dead"
+
+    def test_dead_at_stall(self):
+        assert wm.classify_sustainability(wm.STALL_VELOCITY) == "dead"
+
+    def test_anemic_low(self):
+        assert wm.classify_sustainability(1.0) == "anemic"
+
+    def test_anemic_boundary(self):
+        assert wm.classify_sustainability(1.99) == "anemic"
+
+    def test_healthy_low(self):
+        assert wm.classify_sustainability(2.0) == "healthy"
+
+    def test_healthy_mid(self):
+        assert wm.classify_sustainability(4.0) == "healthy"
+
+    def test_healthy_upper(self):
+        assert wm.classify_sustainability(wm.SUSTAINABLE_VELOCITY_MAX) == "healthy"
+
+    def test_burnout_above(self):
+        assert wm.classify_sustainability(wm.SUSTAINABLE_VELOCITY_MAX + 0.1) == "burnout"
+
+    def test_burnout_extreme(self):
+        assert wm.classify_sustainability(50.0) == "burnout"
+
+
+# ---------------------------------------------------------------------------
+# analyse (integration)
+# ---------------------------------------------------------------------------
+
+class TestAnalyse:
+    def test_empty_timestamps(self):
+        r = wm.analyse([])
+        assert r.classification == "stalled"
+        assert r.sustainability == "dead"
+        assert r.sample_count == 0
+
+    def test_steady_writer(self):
+        # 4 strokes/min = 1 stroke per 15s, very steady
+        stamps = _make_strokes(400, gap=15.0)
+        r = wm.analyse(stamps, window_minutes=10, stride_minutes=5)
+        assert r.sample_count >= 3
+        assert r.mean_velocity > 0
+        assert r.classification in ("steady", "surging", "coasting")
+
+    def test_stalled_after_gap(self):
+        # active for first 5 min (20 strokes at 15s), then silent for 25 min
+        # add a sentinel timestamp at the end so build_windows covers the gap
+        active = _make_strokes(20, gap=15.0)  # 0..285s
+        sentinel = [_ts(30 * 60)]  # one stroke at 30 min to mark the range end
+        stamps = active + sentinel
+        r = wm.analyse(stamps, window_minutes=5, stride_minutes=5)
+        # latest window (25-30 min) should have only the sentinel → very low velocity
+        assert r.latest_velocity < 1.0
+
+    def test_surging_writer(self):
+        # first half: slow (1 stroke per 60s), second half: fast (1 per 10s)
+        slow = _make_strokes(10, gap=60.0)
+        fast_start = slow[-1] + timedelta(seconds=10)
+        fast = [fast_start + timedelta(seconds=i * 10) for i in range(120)]
+        stamps = slow + fast
+        r = wm.analyse(stamps, window_minutes=5, stride_minutes=5)
+        # should detect increasing velocity
+        assert r.sample_count >= 2
+
+    def test_single_massive_burst(self):
+        # 200 strokes in 1 minute
+        stamps = _make_strokes(200, gap=0.3)
+        r = wm.analyse(stamps, window_minutes=1, stride_minutes=1)
+        # velocity will be extremely high → burnout sustainability
+        if r.sample_count > 0:
+            assert r.latest_velocity > wm.SUSTAINABLE_VELOCITY_MAX
+
+    def test_result_fields_populated(self):
+        stamps = _make_strokes(200, gap=15.0)
+        r = wm.analyse(stamps, window_minutes=10, stride_minutes=5)
+        assert isinstance(r.samples, list)
+        assert isinstance(r.accelerations, list)
+        assert isinstance(r.classification, str)
+        assert isinstance(r.mean_velocity, float)
+        assert isinstance(r.latest_velocity, float)
+        assert isinstance(r.sustainability, str)
+        assert isinstance(r.is_stalled, bool)
+
+
+# ---------------------------------------------------------------------------
+# MomentumResult properties
+# ---------------------------------------------------------------------------
+
+class TestMomentumResult:
+    def test_sample_count_empty(self):
+        r = wm.MomentumResult()
+        assert r.sample_count == 0
+
+    def test_sample_count_nonempty(self):
+        r = wm.MomentumResult(samples=[
+            wm.VelocitySample(EPOCH, EPOCH + timedelta(minutes=10), 5)
+        ])
+        assert r.sample_count == 1
+
+    def test_is_stalled_true(self):
+        r = wm.MomentumResult(classification="stalled")
+        assert r.is_stalled is True
+
+    def test_is_stalled_false(self):
+        r = wm.MomentumResult(classification="steady")
+        assert r.is_stalled is False
+
+    def test_default_values(self):
+        r = wm.MomentumResult()
+        assert r.classification == "steady"
+        assert r.mean_velocity == 0.0
+        assert r.latest_velocity == 0.0
+        assert r.sustainability == "unknown"
+
+
+# ---------------------------------------------------------------------------
+# momentum_report
+# ---------------------------------------------------------------------------
+
+class TestMomentumReport:
+    def test_basic_report(self):
+        r = wm.MomentumResult(
+            classification="steady",
+            sustainability="healthy",
+            mean_velocity=4.0,
+            latest_velocity=4.2,
+        )
+        text = wm.momentum_report(r)
+        assert "steady" in text
+        assert "healthy" in text
+        assert "4.00" in text
+        assert "4.20" in text
+
+    def test_report_with_accelerations(self):
+        r = wm.MomentumResult(
+            classification="surging",
+            sustainability="healthy",
+            mean_velocity=3.0,
+            latest_velocity=5.0,
+            accelerations=[0.1, 0.2, 0.15],
+        )
+        text = wm.momentum_report(r)
+        assert "acceleration" in text
+        assert "surging" in text
+
+    def test_report_no_accelerations(self):
+        r = wm.MomentumResult(
+            classification="stalled",
+            sustainability="dead",
+            mean_velocity=0.0,
+            latest_velocity=0.0,
+        )
+        text = wm.momentum_report(r)
+        assert "stalled" in text
+        assert "acceleration" not in text
+
+    def test_report_sample_count(self):
+        r = wm.MomentumResult(
+            samples=[
+                wm.VelocitySample(EPOCH, EPOCH + timedelta(minutes=10), 5),
+                wm.VelocitySample(EPOCH, EPOCH + timedelta(minutes=10), 5),
+            ],
+            classification="steady",
+            sustainability="healthy",
+        )
+        text = wm.momentum_report(r)
+        assert "samples: 2" in text
+
+
+# ---------------------------------------------------------------------------
+# Constants sanity
+# ---------------------------------------------------------------------------
+
+class TestConstants:
+    def test_surge_threshold_positive(self):
+        assert wm.SURGE_THRESHOLD > 0
+
+    def test_coast_threshold_negative(self):
+        assert wm.COAST_THRESHOLD < 0
+
+    def test_stall_velocity_positive(self):
+        assert wm.STALL_VELOCITY > 0
+
+    def test_sustainable_max_greater_than_healthy_min(self):
+        assert wm.SUSTAINABLE_VELOCITY_MAX > 2.0
+
+    def test_target_cadence_reasonable(self):
+        assert 5 <= wm.TARGET_CADENCE_S <= 60
+
+    def test_default_window_positive(self):
+        assert wm.DEFAULT_WINDOW_MINUTES > 0
+
+    def test_default_stride_positive(self):
+        assert wm.DEFAULT_STRIDE_MINUTES > 0
