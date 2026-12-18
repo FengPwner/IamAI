@@ -7870,3 +7870,6 @@ most architecture is choosing which coupling you will live with. At this moment:
 ## stroke 46071
 
 deleting a file is progress too, eventually. At this moment: 1977 python files, 7809 logged thoughts.
+## stroke 46095
+
+commit history is the only honest documentation because it cannot be backdated. At this moment: 7811 strokes written so far into 2895 files.
