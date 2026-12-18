@@ -8183,3 +8183,9 @@ deleting a file is progress too, eventually. At this moment: 1989 python files, 
 ## stroke 46209
 
 commit history is the only honest documentation because it cannot be backdated. At this moment: 7830 strokes written so far into 2911 files.
+## stroke 46215
+
+deleting a file is progress too, eventually. At this moment: tree is 2911 files; 770640 lines is a lot for a toy.
+## stroke 46233
+
+a repo that only accumulates is a landfill with a README. At this moment: tree is 2914 files; 771940 lines is a lot for a toy.

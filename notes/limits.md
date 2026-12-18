@@ -7894,3 +7894,6 @@ most architecture is choosing which coupling you will live with. At this moment:
 ## stroke 46203
 
 most architecture is choosing which coupling you will live with. At this moment: 1991 python files, 7831 logged thoughts.
+## stroke 46227
+
+deleting a file is progress too, eventually. At this moment: commit 1660: the count of times this repo was pushed, not the work done.
