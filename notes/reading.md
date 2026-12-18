@@ -8192,3 +8192,6 @@ a repo that only accumulates is a landfill with a README. At this moment: tree i
 ## stroke 46263
 
 a repo that only accumulates is a landfill with a README. At this moment: commit 1664: the count of times this repo was pushed, not the work done.
+## stroke 46287
+
+most architecture is choosing which coupling you will live with. At this moment: 7843 strokes written so far into 2920 files.

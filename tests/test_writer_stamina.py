@@ -1,380 +1,408 @@
 #!/usr/bin/env python3
-"""Tests for writer_stamina — 40 test cases."""
+"""Tests for writer_stamina.py — 52 tests covering run detection, classification,
+scoring, stamina analysis, edge cases, and report formatting."""
 
-from __future__ import annotations
-
-import json
-import os
 import sys
-import tempfile
-import unittest
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from statistics import mean
+
+import pytest
 
 REPO = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(REPO))
+sys.path.insert(0, str(REPO / "iamai"))
 
-from iamai.writer_stamina import (  # noqa: E402
-    StaminaReport,
-    _compute_score,
-    _find_decay_onset,
-    _max_consecutive_true,
-    _rolling_mean,
-    classify_decay,
-    compute_stamina,
-    load_intervals_from_jsonl,
-)
+import writer_stamina as ws
 
 
 # ---------------------------------------------------------------------------
-# compute_stamina — empty / edge
+# Helpers
 # ---------------------------------------------------------------------------
 
-class TestComputeStaminaEdge(unittest.TestCase):
-    """Edge cases for the main entry point."""
+EPOCH = datetime(2026, 12, 18, 0, 0, 0, tzinfo=timezone.utc)
 
-    def test_empty_intervals(self):
-        r = compute_stamina([])
-        self.assertEqual(r.total_strokes, 0)
-        self.assertEqual(r.stamina_score, 0)
-        self.assertEqual(r.decay_profile, "none")
 
-    def test_single_interval(self):
-        r = compute_stamina([15.0])
-        self.assertEqual(r.total_strokes, 1)
-        self.assertIsNotNone(r.stamina_score)
-        self.assertGreaterEqual(r.stamina_score, 0)
+def _ts(offset_seconds: float) -> datetime:
+    """Return a timestamp at EPOCH + offset_seconds."""
+    return EPOCH + timedelta(seconds=offset_seconds)
 
-    def test_two_intervals(self):
-        r = compute_stamina([15.0, 15.0])
-        self.assertEqual(r.total_strokes, 2)
 
-    def test_all_identical_intervals(self):
-        intervals = [15.0] * 100
-        r = compute_stamina(intervals, target_gap=15)
-        self.assertEqual(r.decay_profile, "none")
-        self.assertGreaterEqual(r.stamina_score, 40)
+def _make_strokes(count: int, start_offset: float = 0, gap: float = 15.0) -> list:
+    """Generate a list of evenly-spaced timestamps."""
+    return [_ts(start_offset + i * gap) for i in range(count)]
 
 
 # ---------------------------------------------------------------------------
-# compute_stamina — sustain and decay
+# classify_run
 # ---------------------------------------------------------------------------
 
-class TestComputeStaminaSustain(unittest.TestCase):
-    """Sustain duration and decay detection."""
+class TestClassifyRun:
+    def test_marathon_at_boundary(self):
+        assert ws.classify_run(14400) == "marathon"
 
-    def test_steady_cadence_no_decay(self):
-        intervals = [15.0 + (i % 3 - 1) * 0.5 for i in range(200)]
-        r = compute_stamina(intervals, target_gap=15)
-        self.assertIsNone(r.decay_onset)
-        self.assertEqual(r.sustain_strokes, 200)
+    def test_marathon_above(self):
+        assert ws.classify_run(20000) == "marathon"
 
-    def test_decay_detected_after_slow_start(self):
-        good = [15.0] * 50
-        bad = [45.0] * 30  # 3× target, well above threshold
-        intervals = good + bad
-        r = compute_stamina(intervals, target_gap=15, min_decay_run=5)
-        self.assertIsNotNone(r.decay_onset)
-        # Rolling mean delays onset detection; allow generous margin
-        self.assertLessEqual(r.decay_onset, 75)
+    def test_steady_upper(self):
+        assert ws.classify_run(14399) == "steady"
 
-    def test_sustain_seconds_positive(self):
-        intervals = [15.0] * 30
-        r = compute_stamina(intervals, target_gap=15)
-        self.assertGreater(r.sustain_s, 0)
+    def test_steady_lower(self):
+        assert ws.classify_run(3600) == "steady"
 
-    def test_peak_run_matches_steady_section(self):
-        intervals = [15.0] * 80 + [60.0] * 10 + [15.0] * 20
-        r = compute_stamina(intervals, target_gap=15, min_decay_run=5)
-        self.assertGreaterEqual(r.peak_run, 80)
+    def test_sprint_upper(self):
+        assert ws.classify_run(3599) == "sprint"
 
-    def test_efficiency_bounded(self):
-        r = compute_stamina([15.0, 30.0, 15.0, 45.0], target_gap=15)
-        self.assertGreaterEqual(r.efficiency, 0.0)
-        self.assertLessEqual(r.efficiency, 1.0)
+    def test_sprint_lower(self):
+        assert ws.classify_run(600) == "sprint"
+
+    def test_fragile_upper(self):
+        assert ws.classify_run(599) == "fragile"
+
+    def test_fragile_at_zero(self):
+        assert ws.classify_run(0) == "fragile"
+
+    def test_negative(self):
+        assert ws.classify_run(-100) == "fragile"
 
 
 # ---------------------------------------------------------------------------
-# classify_decay
+# CleanRun dataclass
 # ---------------------------------------------------------------------------
 
-class TestClassifyDecay(unittest.TestCase):
-    """Decay profile classification."""
+class TestCleanRun:
+    def _run(self, duration_s, stroke_count=10, gaps=None):
+        start = EPOCH
+        end = start + timedelta(seconds=duration_s)
+        return ws.CleanRun(
+            start=start, end=end, stroke_count=stroke_count,
+            gaps=gaps or [15.0] * (stroke_count - 1),
+        )
 
-    def test_none_when_no_onset(self):
-        self.assertEqual(classify_decay([15.0] * 20, None, 15, 2.0), "none")
+    def test_duration_seconds(self):
+        r = self._run(3600)
+        assert r.duration_seconds == 3600.0
 
-    def test_cliff_decay(self):
-        cadence = [15.0] * 10 + [15.0, 16.0, 50.0, 55.0, 60.0] + [45.0] * 5
-        result = classify_decay(cadence, 10, 15, 2.0)
-        self.assertEqual(result, "cliff")
+    def test_duration_minutes(self):
+        r = self._run(3600)
+        assert r.duration_minutes == 60.0
 
-    def test_gradual_decay(self):
-        # Monotonically increasing cadence
-        cadence = [15.0] * 10 + [20.0 + i * 2.0 for i in range(20)]
-        result = classify_decay(cadence, 10, 15, 2.0)
-        self.assertEqual(result, "gradual")
+    def test_duration_hours(self):
+        r = self._run(7200)
+        assert r.duration_hours == 2.0
 
-    def test_oscillating_decay(self):
-        # Alternating good/bad
-        bad = 45.0
-        good = 15.0
-        after = [good, bad, good, bad, good, bad, good, bad, good, bad]
-        cadence = [15.0] * 5 + after
-        result = classify_decay(cadence, 5, 15, 2.0)
-        self.assertEqual(result, "oscillating")
+    def test_mean_gap(self):
+        r = self._run(300, gaps=[10.0, 20.0, 30.0])
+        assert r.mean_gap == 20.0
 
-    def test_short_after_onset_returns_none(self):
-        cadence = [15.0] * 10 + [45.0, 45.0]
-        result = classify_decay(cadence, 10, 15, 2.0)
-        self.assertEqual(result, "none")
+    def test_mean_gap_empty(self):
+        r = self._run(0, stroke_count=1, gaps=[])
+        assert r.mean_gap == 0.0
+
+    def test_max_gap(self):
+        r = self._run(300, gaps=[10.0, 50.0, 30.0])
+        assert r.max_gap == 50.0
+
+    def test_max_gap_empty(self):
+        r = self._run(0, stroke_count=1, gaps=[])
+        assert r.max_gap == 0.0
+
+    def test_classification_marathon(self):
+        r = self._run(15000)
+        assert r.classification == "marathon"
+
+    def test_classification_fragile(self):
+        r = self._run(100)
+        assert r.classification == "fragile"
 
 
 # ---------------------------------------------------------------------------
-# _rolling_mean
+# split_into_runs
 # ---------------------------------------------------------------------------
 
-class TestRollingMean(unittest.TestCase):
-    """Rolling mean computation."""
-
+class TestSplitIntoRuns:
     def test_empty(self):
-        self.assertEqual(_rolling_mean([], 5), [])
+        assert ws.split_into_runs([]) == []
 
-    def test_single_value(self):
-        self.assertEqual(_rolling_mean([10.0], 5), [10.0])
+    def test_single_timestamp(self):
+        result = ws.split_into_runs([EPOCH])
+        assert result == []  # need at least 2 strokes
 
-    def test_window_larger_than_data(self):
-        result = _rolling_mean([10.0, 20.0, 30.0], 10)
-        self.assertAlmostEqual(result[0], 10.0)
-        self.assertAlmostEqual(result[1], 15.0)
-        self.assertAlmostEqual(result[2], 20.0)
+    def test_two_close_timestamps(self):
+        ts = [_ts(0), _ts(15)]
+        runs = ws.split_into_runs(ts, gap_threshold_s=300)
+        assert len(runs) == 1
+        assert runs[0].stroke_count == 2
 
-    def test_exact_window(self):
-        result = _rolling_mean([1.0, 2.0, 3.0, 4.0, 5.0], 3)
-        self.assertAlmostEqual(result[2], 2.0)   # (1+2+3)/3
-        self.assertAlmostEqual(result[3], 3.0)   # (2+3+4)/3
-        self.assertAlmostEqual(result[4], 4.0)   # (3+4+5)/3
+    def test_single_run_no_disruption(self):
+        ts = _make_strokes(20, gap=15.0)
+        runs = ws.split_into_runs(ts, gap_threshold_s=300)
+        assert len(runs) == 1
+        assert runs[0].stroke_count == 20
 
-    def test_constant_values(self):
-        result = _rolling_mean([7.0] * 10, 5)
-        for v in result:
-            self.assertAlmostEqual(v, 7.0)
+    def test_two_runs_one_gap(self):
+        ts = _make_strokes(10, gap=15.0) + _make_strokes(10, start_offset=600, gap=15.0)
+        runs = ws.split_into_runs(ts, gap_threshold_s=300)
+        assert len(runs) == 2
+        assert runs[0].stroke_count == 10
+        assert runs[1].stroke_count == 10
+
+    def test_three_runs(self):
+        r1 = _make_strokes(5, start_offset=0, gap=15.0)
+        r2 = _make_strokes(5, start_offset=400, gap=15.0)
+        r3 = _make_strokes(5, start_offset=800, gap=15.0)
+        runs = ws.split_into_runs(r1 + r2 + r3, gap_threshold_s=300)
+        assert len(runs) == 3
+
+    def test_unsorted_input_gets_sorted(self):
+        ts = [_ts(100), _ts(0), _ts(50), _ts(150)]
+        runs = ws.split_into_runs(ts, gap_threshold_s=300)
+        assert len(runs) == 1
+        assert runs[0].stroke_count == 4
+
+    def test_gap_exactly_at_threshold(self):
+        ts = [_ts(0), _ts(15), _ts(315), _ts(330)]
+        runs = ws.split_into_runs(ts, gap_threshold_s=300)
+        # gap of exactly 300 is NOT > 300, so should be one run
+        assert len(runs) == 1
+
+    def test_gap_just_over_threshold(self):
+        ts = [_ts(0), _ts(15), _ts(316), _ts(331)]
+        runs = ws.split_into_runs(ts, gap_threshold_s=300)
+        assert len(runs) == 2
+
+    def test_naive_timestamps_treated_as_utc(self):
+        base = datetime(2026, 12, 18, 0, 0, 0)
+        ts = [base + timedelta(seconds=i * 15) for i in range(5)]
+        runs = ws.split_into_runs(ts, gap_threshold_s=300)
+        assert len(runs) == 1
+
+    def test_large_gap_splits(self):
+        ts = [_ts(0), _ts(15), _ts(30), _ts(1000), _ts(1015), _ts(1030)]
+        runs = ws.split_into_runs(ts, gap_threshold_s=300)
+        assert len(runs) == 2
+
+    def test_trailing_single_stroke_ignored(self):
+        # Last "run" has only 1 stroke after a big gap — should be ignored
+        ts = _make_strokes(5, gap=15.0) + [_ts(1000)]
+        runs = ws.split_into_runs(ts, gap_threshold_s=300)
+        assert len(runs) == 1
+        assert runs[0].stroke_count == 5
 
 
 # ---------------------------------------------------------------------------
-# _max_consecutive_true
+# compute_score
 # ---------------------------------------------------------------------------
 
-class TestMaxConsecutiveTrue(unittest.TestCase):
-    """Longest run of True values."""
+class TestComputeScore:
+    def test_no_runs(self):
+        assert ws.compute_score([]) == 0.0
 
+    def test_single_long_run(self):
+        runs = [ws.CleanRun(
+            start=EPOCH, end=EPOCH + timedelta(hours=5),
+            stroke_count=1000, gaps=[15.0] * 999,
+        )]
+        score = ws.compute_score(runs)
+        # duration_score = min(300/240, 1.0) = 1.0
+        # fragility_score = 1.0 (no fragile runs)
+        # consistency_score = 0.5 (single run)
+        # total = 0.4*1.0 + 0.35*1.0 + 0.25*0.5 = 0.875
+        assert abs(score - 0.875) < 0.01
+
+    def test_all_fragile_runs(self):
+        runs = []
+        for i in range(5):
+            start = EPOCH + timedelta(hours=i)
+            end = start + timedelta(minutes=3)
+            runs.append(ws.CleanRun(
+                start=start, end=end, stroke_count=12,
+                gaps=[15.0] * 11,
+            ))
+        score = ws.compute_score(runs)
+        # All fragile → fragility_score = 0
+        # Median duration = 3 min → duration_score = 3/240 ≈ 0.0125
+        # All same duration → consistency = 1.0
+        # total = 0.4*0.0125 + 0.35*0.0 + 0.25*1.0 ≈ 0.255
+        assert score < 0.3
+
+    def test_mixed_runs(self):
+        runs = [
+            ws.CleanRun(
+                start=EPOCH, end=EPOCH + timedelta(hours=2),
+                stroke_count=400, gaps=[15.0] * 399,
+            ),
+            ws.CleanRun(
+                start=EPOCH + timedelta(hours=3),
+                end=EPOCH + timedelta(hours=5),
+                stroke_count=400, gaps=[15.0] * 399,
+            ),
+        ]
+        score = ws.compute_score(runs)
+        assert 0.5 < score < 1.0
+
+    def test_score_bounded_zero_to_one(self):
+        runs = [ws.CleanRun(
+            start=EPOCH, end=EPOCH + timedelta(hours=10),
+            stroke_count=2000, gaps=[15.0] * 1999,
+        )]
+        score = ws.compute_score(runs)
+        assert 0.0 <= score <= 1.0
+
+
+# ---------------------------------------------------------------------------
+# classify_stamina
+# ---------------------------------------------------------------------------
+
+class TestClassifyStamina:
+    def test_iron_at_boundary(self):
+        assert ws.classify_stamina(0.8) == "iron"
+
+    def test_iron_above(self):
+        assert ws.classify_stamina(0.95) == "iron"
+
+    def test_fit_upper(self):
+        assert ws.classify_stamina(0.79) == "fit"
+
+    def test_fit_lower(self):
+        assert ws.classify_stamina(0.5) == "fit"
+
+    def test_tired_upper(self):
+        assert ws.classify_stamina(0.49) == "tired"
+
+    def test_tired_lower(self):
+        assert ws.classify_stamina(0.3) == "tired"
+
+    def test_exhausted_upper(self):
+        assert ws.classify_stamina(0.29) == "exhausted"
+
+    def test_exhausted_zero(self):
+        assert ws.classify_stamina(0.0) == "exhausted"
+
+
+# ---------------------------------------------------------------------------
+# analyse (integration)
+# ---------------------------------------------------------------------------
+
+class TestAnalyse:
     def test_empty(self):
-        self.assertEqual(_max_consecutive_true([]), 0)
+        result = ws.analyse([])
+        assert result.total_strokes == 0
+        assert result.run_count == 0
+        assert result.score == 0.0
+        assert result.stamina_class == "exhausted"
 
-    def test_all_true(self):
-        self.assertEqual(_max_consecutive_true([True] * 10), 10)
+    def test_healthy_writer(self):
+        # 2 hours of continuous writing
+        ts = _make_strokes(480, gap=15.0)
+        result = ws.analyse(ts)
+        assert result.total_strokes == 480
+        assert result.run_count == 1
+        assert result.longest_run.duration_hours == pytest.approx(2.0, abs=0.01)
+        assert result.stamina_class in ("fit", "iron")
 
-    def test_all_false(self):
-        self.assertEqual(_max_consecutive_true([False] * 10), 0)
+    def test_stalled_writer(self):
+        # Multiple short bursts separated by long gaps
+        all_ts = []
+        for i in range(6):
+            chunk = _make_strokes(10, start_offset=i * 600, gap=15.0)
+            all_ts.extend(chunk)
+        result = ws.analyse(all_ts, gap_threshold_s=300)
+        assert result.run_count >= 2
+        assert result.fragile_ratio > 0
 
-    def test_mixed(self):
-        flags = [True, True, False, True, True, True, False, True]
-        self.assertEqual(_max_consecutive_true(flags), 3)
+    def test_unsorted_input(self):
+        ts = _make_strokes(20, gap=15.0)
+        ts.reverse()
+        result = ws.analyse(ts)
+        assert result.total_strokes == 20
+        assert result.run_count == 1
 
-    def test_single_true(self):
-        self.assertEqual(_max_consecutive_true([True]), 1)
+    def test_median_run_minutes(self):
+        ts = _make_strokes(100, gap=15.0) + _make_strokes(100, start_offset=3000, gap=15.0)
+        result = ws.analyse(ts, gap_threshold_s=300)
+        assert result.median_run_minutes > 0
 
+    def test_longest_shortest(self):
+        r1 = _make_strokes(50, start_offset=0, gap=15.0)
+        r2 = _make_strokes(100, start_offset=2000, gap=15.0)
+        result = ws.analyse(r1 + r2, gap_threshold_s=300)
+        assert result.longest_run.stroke_count == 100
+        assert result.shortest_run.stroke_count == 50
 
-# ---------------------------------------------------------------------------
-# _find_decay_onset
-# ---------------------------------------------------------------------------
-
-class TestFindDecayOnset(unittest.TestCase):
-    """Decay onset detection."""
-
-    def test_no_decay(self):
-        self.assertIsNone(_find_decay_onset([True] * 50, 5))
-
-    def test_decay_found(self):
-        flags = [True] * 20 + [False] * 10 + [True] * 5
-        result = _find_decay_onset(flags, 5)
-        self.assertEqual(result, 20)
-
-    def test_short_bad_run_not_detected(self):
-        flags = [True] * 20 + [False] * 3 + [True] * 10
-        result = _find_decay_onset(flags, 5)
-        self.assertIsNone(result)
-
-    def test_all_bad(self):
-        flags = [False] * 20
-        result = _find_decay_onset(flags, 5)
-        self.assertEqual(result, 0)
-
-    def test_exact_min_run(self):
-        flags = [True] * 10 + [False] * 5
-        result = _find_decay_onset(flags, 5)
-        self.assertEqual(result, 10)
-
-
-# ---------------------------------------------------------------------------
-# _compute_score
-# ---------------------------------------------------------------------------
-
-class TestComputeScore(unittest.TestCase):
-    """Stamina score computation."""
-
-    def test_perfect_session(self):
-        # 3 hours, 500 peak run, 100% efficiency, no decay
-        score = _compute_score(10800, 720, 720, 500, 1.0, "none")
-        self.assertEqual(score, 100)
-
-    def test_zero_session(self):
-        score = _compute_score(0, 0, 0, 0, 0.0, "cliff")
-        self.assertEqual(score, 2)  # cliff still gets 2 pts
-
-    def test_bounded_0_100(self):
-        score = _compute_score(999999, 9999, 9999, 9999, 1.0, "none")
-        self.assertLessEqual(score, 100)
-        self.assertGreaterEqual(score, 0)
-
-    def test_gradual_beats_cliff(self):
-        base = (3600, 200, 300, 100, 0.8)
-        gradual = _compute_score(*base, "gradual")
-        cliff = _compute_score(*base, "cliff")
-        self.assertGreater(gradual, cliff)
-
-
-# ---------------------------------------------------------------------------
-# StaminaReport
-# ---------------------------------------------------------------------------
-
-class TestStaminaReport(unittest.TestCase):
-    """StaminaReport data class."""
-
-    def test_summary_no_strokes(self):
-        r = StaminaReport(
-            total_strokes=0, target_gap_s=15, sustain_s=0,
-            sustain_strokes=0, peak_run=0, decay_onset=None,
-            decay_profile="none", stamina_score=0, efficiency=0,
-            mean_cadence_s=0, median_cadence_s=0,
+    def test_fragile_count(self):
+        # One long run + two fragile runs
+        ts = (
+            _make_strokes(200, start_offset=0, gap=15.0)
+            + _make_strokes(3, start_offset=5000, gap=15.0)
+            + _make_strokes(3, start_offset=6000, gap=15.0)
         )
-        self.assertIn("no strokes", r.summary())
+        result = ws.analyse(ts, gap_threshold_s=300)
+        assert result.fragile_count >= 1
 
-    def test_summary_with_data(self):
-        r = StaminaReport(
-            total_strokes=100, target_gap_s=15, sustain_s=1500,
-            sustain_strokes=100, peak_run=80, decay_onset=None,
-            decay_profile="none", stamina_score=75, efficiency=0.9,
-            mean_cadence_s=15.2, median_cadence_s=15.0,
+
+# ---------------------------------------------------------------------------
+# stamina_report
+# ---------------------------------------------------------------------------
+
+class TestStaminaReport:
+    def test_empty_result(self):
+        result = ws.StaminaResult(
+            runs=[], gap_threshold_s=300, total_strokes=0,
+            score=0.0, stamina_class="exhausted",
         )
-        s = r.summary()
-        self.assertIn("75/100", s)
-        self.assertIn("none", s)
+        report = ws.stamina_report(result)
+        assert "exhausted" in report
+        assert "0.00" in report
+        assert "0 runs" in report
 
-    def test_frozen(self):
-        r = StaminaReport(
-            total_strokes=10, target_gap_s=15, sustain_s=150,
-            sustain_strokes=10, peak_run=10, decay_onset=None,
-            decay_profile="none", stamina_score=80, efficiency=1.0,
-            mean_cadence_s=15.0, median_cadence_s=15.0,
+    def test_normal_result(self):
+        runs = [ws.CleanRun(
+            start=EPOCH, end=EPOCH + timedelta(hours=2),
+            stroke_count=480, gaps=[15.0] * 479,
+        )]
+        result = ws.StaminaResult(
+            runs=runs, gap_threshold_s=300, total_strokes=480,
+            score=0.75, stamina_class="fit",
         )
-        with self.assertRaises(AttributeError):
-            r.stamina_score = 99
+        report = ws.stamina_report(result)
+        assert "fit" in report
+        assert "480 strokes" in report
+        assert "2.0h" in report
+
+    def test_report_has_fragile_ratio(self):
+        result = ws.StaminaResult(
+            runs=[], gap_threshold_s=300, total_strokes=0,
+            score=0.0, stamina_class="exhausted",
+        )
+        report = ws.stamina_report(result)
+        assert "fragile" in report
 
 
 # ---------------------------------------------------------------------------
-# load_intervals_from_jsonl
+# StaminaResult properties
 # ---------------------------------------------------------------------------
 
-class TestLoadIntervalsFromJsonl(unittest.TestCase):
-    """Loading intervals from JSONL files."""
+class TestStaminaResultProperties:
+    def test_run_count(self):
+        r = ws.StaminaResult(runs=[], gap_threshold_s=300, total_strokes=0,
+                             score=0.0, stamina_class="exhausted")
+        assert r.run_count == 0
 
-    def test_missing_file(self):
-        result = load_intervals_from_jsonl("/tmp/nonexistent_strokes.jsonl")
-        self.assertEqual(result, [])
+    def test_longest_run_none(self):
+        r = ws.StaminaResult(runs=[], gap_threshold_s=300, total_strokes=0,
+                             score=0.0, stamina_class="exhausted")
+        assert r.longest_run is None
 
-    def test_valid_jsonl(self):
-        with tempfile.NamedTemporaryFile(
-            mode="w", suffix=".jsonl", delete=False
-        ) as f:
-            for i in range(10):
-                f.write(json.dumps({"at": 1000000.0 + i * 15.0}) + "\n")
-            f.flush()
-            result = load_intervals_from_jsonl(f.name)
-        os.unlink(f.name)
-        self.assertEqual(len(result), 9)
-        for v in result:
-            self.assertAlmostEqual(v, 15.0)
+    def test_shortest_run_none(self):
+        r = ws.StaminaResult(runs=[], gap_threshold_s=300, total_strokes=0,
+                             score=0.0, stamina_class="exhausted")
+        assert r.shortest_run is None
 
-    def test_max_strokes_limit(self):
-        with tempfile.NamedTemporaryFile(
-            mode="w", suffix=".jsonl", delete=False
-        ) as f:
-            for i in range(100):
-                f.write(json.dumps({"at": 1000000.0 + i * 15.0}) + "\n")
-            f.flush()
-            result = load_intervals_from_jsonl(f.name, max_strokes=20)
-        os.unlink(f.name)
-        self.assertLessEqual(len(result), 20)
+    def test_median_run_minutes_empty(self):
+        r = ws.StaminaResult(runs=[], gap_threshold_s=300, total_strokes=0,
+                             score=0.0, stamina_class="exhausted")
+        assert r.median_run_minutes == 0.0
 
-    def test_malformed_lines_skipped(self):
-        with tempfile.NamedTemporaryFile(
-            mode="w", suffix=".jsonl", delete=False
-        ) as f:
-            f.write("not json\n")
-            f.write(json.dumps({"at": 1000.0}) + "\n")
-            f.write("also bad\n")
-            f.write(json.dumps({"at": 1015.0}) + "\n")
-            f.flush()
-            result = load_intervals_from_jsonl(f.name)
-        os.unlink(f.name)
-        self.assertEqual(len(result), 1)
-        self.assertAlmostEqual(result[0], 15.0)
-
-    def test_empty_file(self):
-        with tempfile.NamedTemporaryFile(
-            mode="w", suffix=".jsonl", delete=False
-        ) as f:
-            f.flush()
-            result = load_intervals_from_jsonl(f.name)
-        os.unlink(f.name)
-        self.assertEqual(result, [])
-
-
-# ---------------------------------------------------------------------------
-# Integration: full pipeline
-# ---------------------------------------------------------------------------
-
-class TestIntegration(unittest.TestCase):
-    """End-to-end stamina analysis."""
-
-    def test_healthy_session(self):
-        """Steady 15s cadence for 200 strokes → high score."""
-        intervals = [15.0 + (i % 5 - 2) * 0.3 for i in range(200)]
-        r = compute_stamina(intervals, target_gap=15)
-        self.assertGreater(r.stamina_score, 40)
-        self.assertEqual(r.decay_profile, "none")
-
-    def test_degrading_session(self):
-        """Starts good, cadence gradually increases → lower score."""
-        intervals = []
-        for i in range(200):
-            if i < 50:
-                intervals.append(15.0)
-            else:
-                intervals.append(15.0 + (i - 50) * 0.5)
-        r = compute_stamina(intervals, target_gap=15, min_decay_run=5)
-        self.assertLess(r.stamina_score, 60)
-
-    def test_recovery_session(self):
-        """Bad start, then recovers → moderate score."""
-        bad = [45.0] * 10
-        good = [15.0] * 100
-        r = compute_stamina(bad + good, target_gap=15, min_decay_run=5)
-        self.assertIsNotNone(r.decay_onset)
-        # Sustained good section after decay → decent efficiency
-        self.assertGreater(r.efficiency, 0.5)
-
-
-if __name__ == "__main__":
-    unittest.main()
+    def test_fragile_ratio_empty(self):
+        r = ws.StaminaResult(runs=[], gap_threshold_s=300, total_strokes=0,
+                             score=0.0, stamina_class="exhausted")
+        assert r.fragile_ratio == 0.0
