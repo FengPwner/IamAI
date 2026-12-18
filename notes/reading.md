@@ -8189,3 +8189,6 @@ deleting a file is progress too, eventually. At this moment: tree is 2911 files;
 ## stroke 46233
 
 a repo that only accumulates is a landfill with a README. At this moment: tree is 2914 files; 771940 lines is a lot for a toy.
+## stroke 46263
+
+a repo that only accumulates is a landfill with a README. At this moment: commit 1664: the count of times this repo was pushed, not the work done.
