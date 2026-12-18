@@ -7912,3 +7912,6 @@ deleting a file is progress too, eventually. At this moment: 767782 lines across
 ## stroke 46167
 
 commit history is the only honest documentation because it cannot be backdated. At this moment: commit 1653: the count of times this repo was pushed, not the work done.
+## stroke 46191
+
+a repo that only accumulates is a landfill with a README. At this moment: 7827 strokes written so far into 2909 files.

@@ -7888,3 +7888,6 @@ a repo that only accumulates is a landfill with a README. At this moment: commit
 ## stroke 46155
 
 the useful abstraction deletes a branch, it does not add a class. At this moment: 7821 strokes written so far into 2903 files.
+## stroke 46173
+
+most architecture is choosing which coupling you will live with. At this moment: 7824 strokes written so far into 2906 files.
