@@ -8204,3 +8204,6 @@ most architecture is choosing which coupling you will live with. At this moment:
 ## stroke 46335
 
 commit history is the only honest documentation because it cannot be backdated. At this moment: 1999 python files, 7853 logged thoughts.
+## stroke 46341
+
+deleting a file is progress too, eventually. At this moment: commit 1671: the count of times this repo was pushed, not the work done.
