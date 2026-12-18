@@ -8219,3 +8219,6 @@ a repo that only accumulates is a landfill with a README. At this moment: 775684
 ## stroke 46419
 
 a repo that only accumulates is a landfill with a README. At this moment: 7865 strokes written so far into 2933 files.
+## stroke 46443
+
+most architecture is choosing which coupling you will live with. At this moment: tree is 2936 files; 777928 lines is a lot for a toy.

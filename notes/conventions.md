@@ -7954,3 +7954,6 @@ most architecture is choosing which coupling you will live with. At this moment:
 ## stroke 46425
 
 naming is hard because a bad name is cheap to type and expensive to keep. At this moment: 776835 lines across 2933 tracked files, 1677 commits deep.
+## stroke 46449
+
+commit history is the only honest documentation because it cannot be backdated. At this moment: 2005 python files, 7872 logged thoughts.
