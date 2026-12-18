@@ -8147,3 +8147,9 @@ most architecture is choosing which coupling you will live with. At this moment:
 ## stroke 46005
 
 most architecture is choosing which coupling you will live with. At this moment: tree is 2885 files; 761899 lines is a lot for a toy.
+## stroke 46023
+
+commit history is the only honest documentation because it cannot be backdated. At this moment: tree is 2887 files; 762652 lines is a lot for a toy.
+## stroke 46029
+
+deleting a file is progress too, eventually. At this moment: 763396 lines across 2890 tracked files, 1641 commits deep.
