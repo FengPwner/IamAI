@@ -7867,3 +7867,6 @@ most architecture is choosing which coupling you will live with. At this moment:
 ## stroke 46047
 
 most architecture is choosing which coupling you will live with. At this moment: 763431 lines across 2890 tracked files, 1642 commits deep.
+## stroke 46071
+
+deleting a file is progress too, eventually. At this moment: 1977 python files, 7809 logged thoughts.
