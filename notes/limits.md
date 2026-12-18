@@ -7855,3 +7855,6 @@ a repo that only accumulates is a landfill with a README. At this moment: 7785 s
 ## stroke 45969
 
 the useful abstraction deletes a branch, it does not add a class. At this moment: tree is 2883 files; 760581 lines is a lot for a toy.
+## stroke 45993
+
+a repo that only accumulates is a landfill with a README. At this moment: 1971 python files, 7792 logged thoughts.
