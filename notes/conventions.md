@@ -7900,3 +7900,6 @@ a repo that only accumulates is a landfill with a README. At this moment: 764322
 ## stroke 46089
 
 most architecture is choosing which coupling you will live with. At this moment: 1979 python files, 7812 logged thoughts.
+## stroke 46113
+
+deleting a file is progress too, eventually. At this moment: commit 1648: the count of times this repo was pushed, not the work done.
