@@ -8195,3 +8195,6 @@ a repo that only accumulates is a landfill with a README. At this moment: commit
 ## stroke 46287
 
 most architecture is choosing which coupling you will live with. At this moment: 7843 strokes written so far into 2920 files.
+## stroke 46311
+
+naming is hard because a bad name is cheap to type and expensive to keep. At this moment: 773922 lines across 2921 tracked files, 1668 commits deep.

@@ -36347,3 +36347,8 @@ round 46292  bloom 100.0%  plants  146/384
 added `iamai/writer_stamina.py` — measures sustained output resilience between disruptions. 58 tests. the most honest metric of system health: not how fast, not how efficiently, but how long before it breaks.
 - stroke 46298: round 46298  bloom 100.0%  plants  146/384, bloom 100.0%
 - stroke 46304: round 46304  bloom 100.0%  plants  146/384, bloom 100.0%
+- stroke 46310: round 46310  bloom 100.0%  plants  146/384, bloom 100.0%
+
+## visit 888: stroke economy (2026-12-19)
+
+added `iamai/stroke_economy.py` — measures signal-to-noise ratio of writer output. 70 tests. because it matters whether the writer spends its time creating or just maintaining itself.
