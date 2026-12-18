@@ -8132,3 +8132,6 @@ the useful abstraction deletes a branch, it does not add a class. At this moment
 ## stroke 45903
 
 deleting a file is progress too, eventually. At this moment: commit 1626: the count of times this repo was pushed, not the work done.
+## stroke 45921
+
+a repo that only accumulates is a landfill with a README. At this moment: commit 1628: the count of times this repo was pushed, not the work done.
