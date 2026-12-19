@@ -1,402 +1,423 @@
-"""stroke_gap_analyzer — predict writer stalls from inter-stroke gaps.
+"""Stroke gap analyzer — diagnose cadence anomalies in the writer's output.
 
-The writer loop is designed to emit one stroke every ~15 s.
-In practice, gaps vary: network hiccups, garbage collection,
-lock contention, or a dying process all leave a signature in the
-gap distribution.  This module turns raw timestamps into an
-actionable health assessment *before* the stall actually happens.
+The writer emits one stroke every ~15 seconds.  When a gap exceeds twice
+the cadence (30 s by default) the system flags a stall.  But *why* did it
+stall?  This module answers that question by analyzing the distribution of
+inter-stroke gaps and surfacing patterns.
 
-===========================  ============================================
-module                       what it measures
-===========================  ============================================
-cadence_jitter               short-term timing irregularity
-cadence_stall_detector       binary "is it stalled right now?"
-writer_silence_detector      time since last stroke
-**stroke_gap_analyzer**      **gap distribution + trend → stall forecast**
-===========================  ============================================
+Core capabilities:
 
-The caretaker visit that created this module (visit 686) found that
-the repo had suffered a 2 910 s gap (48 min) with the longest gap
-at 3 145 s (52 min) — both well past the 2× cadence threshold.
-A trend detector would have flagged accelerating gaps ~15 min
-before the writer actually went silent, giving the caretaker time
-to restart cleanly instead of discovering the stall after the fact.
+- **Gap distribution**: bucket gaps into bands (normal / warning / stall /
+  critical) and count each.
+- **Stall fingerprint**: given a list of timestamps, identify the top-N
+  longest gaps with their surrounding context (time of day, position in
+  stroke sequence).
+- **Cadence drift**: detect whether the writer's effective cadence is
+  degrading over time (linear regression on rolling windows).
+- **Health verdict**: one-call summary returning a severity tier and
+  recommended action.
 
-Stroke record
--------------
+Usage::
 
-Each stroke is a dict with at least:
+    from iamai.stroke_gap_analyzer import analyze, GapReport
 
-- ``at`` (str): ISO-8601 timestamp (``2026-10-03T03:23:10+00:00``)
+    report = analyze(timestamps, cadence=15.0)
+    print(report.summary())
+    if report.severity == "critical":
+        # escalate
+        ...
 
-Functions
----------
+Design choices:
 
-``compute_gaps(strokes)``
-    Return sorted list of inter-stroke gaps in seconds.
+- Pure-Python, no external dependencies beyond the standard library.
+- ``timestamps`` is a list of epoch floats (``time.time()`` values),
+  sorted ascending.  Unsorted input is sorted internally with a warning.
+- All thresholds are configurable but have sensible defaults derived from
+- the repo's historical data (cadence 15 s, stall threshold 2× cadence).
+- The module is stateless — each call to ``analyze()`` is independent.
+  Stateful tracking (rolling windows, trend accumulation) belongs in the
+  ``cadence_*`` modules; this one is a snapshot diagnostic.
 
-``gap_stats(gaps)``
-    Compute mean, median, p95, p99, max, std.
-
-``gap_trend(gaps, window)``
-    Linear regression on the last *window* gaps; returns slope
-    (positive = gaps widening, negative = gaps tightening).
-
-``stall_risk(gaps, target_cadence, now)``
-    Score 0.0–1.0 combining statistical outliers, trend, and
-    recency of the last stroke.
-
-``gap_report(strokes, target_cadence, now)``
-    One-call summary: stats, trend, risk, verdict.
-
-Zero dependencies.  stdlib only.
-
->>> from datetime import datetime, timezone
->>> base = datetime(2026, 11, 18, 0, 0, 0, tzinfo=timezone.utc)
->>> strokes = [{"at": (base.replace(minute=i)).isoformat()} for i in range(10)]
->>> gaps = compute_gaps(strokes)
->>> len(gaps)
-9
->>> gap_stats(gaps)["mean"]
-60.0
+Written by QwenGo during caretaker visit 918, 2026-12-20.
 """
 
 from __future__ import annotations
 
 import math
-from datetime import datetime, timezone
-from typing import Any, Dict, List, Optional
+import statistics
+from dataclasses import dataclass, field
+from typing import Any, Dict, List, Optional, Tuple
 
 
 # ---------------------------------------------------------------------------
-# Timestamp parsing
+# Severity tiers
 # ---------------------------------------------------------------------------
 
-def _parse_ts(raw: str) -> datetime:
-    """Parse an ISO-8601 timestamp string to a timezone-aware datetime.
+SEVERITY_NORMAL = "normal"
+SEVERITY_WARNING = "warning"
+SEVERITY_STALL = "stall"
+SEVERITY_CRITICAL = "critical"
 
-    Handles both ``+00:00`` and ``Z`` suffixes.  Falls back to
-    naive-to-UTC if no timezone is present.
 
-    >>> _parse_ts("2026-10-03T03:23:10+00:00").tzname()
-    'UTC'
-    >>> _parse_ts("2026-10-03T03:23:10Z").tzname()
-    'UTC'
-    >>> _parse_ts("2026-10-03T03:23:10").tzname()
-    'UTC'
+# ---------------------------------------------------------------------------
+# Gap band classification
+# ---------------------------------------------------------------------------
+
+def _classify_gap(gap: float, cadence: float) -> str:
+    """Classify a single gap into a severity band.
+
+    Bands:
+        normal   — gap <= 1.5× cadence
+        warning  — 1.5× < gap <= 2× cadence
+        stall    — 2× < gap <= 10× cadence
+        critical — gap > 10× cadence
     """
-    s = raw.strip()
-    if s.endswith("Z"):
-        s = s[:-1] + "+00:00"
-    try:
-        dt = datetime.fromisoformat(s)
-    except (ValueError, AttributeError):
-        # last resort: strip fractional seconds
-        dt = datetime.fromisoformat(s[:19])
-    if dt.tzinfo is None:
-        dt = dt.replace(tzinfo=timezone.utc)
-    return dt
+    ratio = gap / cadence if cadence > 0 else float("inf")
+    if ratio <= 1.5:
+        return SEVERITY_NORMAL
+    if ratio <= 2.0:
+        return SEVERITY_WARNING
+    if ratio <= 10.0:
+        return SEVERITY_STALL
+    return SEVERITY_CRITICAL
 
 
 # ---------------------------------------------------------------------------
-# Gap computation
+# Stall fingerprint
 # ---------------------------------------------------------------------------
 
-def compute_gaps(strokes: List[Dict[str, Any]]) -> List[float]:
-    """Compute inter-stroke gaps in seconds, sorted by time.
+@dataclass
+class StallFingerprint:
+    """Context around a single anomalous gap."""
 
-    Requires at least 2 strokes; returns an empty list otherwise.
+    index: int              # position in the gap sequence (0-based)
+    gap_seconds: float      # the gap duration
+    timestamp_before: float # epoch of the stroke before the gap
+    timestamp_after: float  # epoch of the stroke after the gap
+    hour_of_day: float      # wall-clock hour (0–24) when the gap started
+    severity: str           # band classification
 
-    >>> strokes = [
-    ...     {"at": "2026-11-18T00:00:00+00:00"},
-    ...     {"at": "2026-11-18T00:00:15+00:00"},
-    ...     {"at": "2026-11-18T00:00:45+00:00"},
-    ... ]
-    >>> compute_gaps(strokes)
-    [15.0, 30.0]
-    >>> compute_gaps([{"at": "2026-11-18T00:00:00+00:00"}])
-    []
-    >>> compute_gaps([])
-    []
-    """
-    if len(strokes) < 2:
-        return []
-    times = sorted(_parse_ts(s["at"]) for s in strokes)
-    return [
-        (times[i + 1] - times[i]).total_seconds()
-        for i in range(len(times) - 1)
-    ]
-
-
-# ---------------------------------------------------------------------------
-# Statistics
-# ---------------------------------------------------------------------------
-
-def _percentile(sorted_vals: List[float], p: float) -> float:
-    """Compute the p-th percentile (0–100) from a pre-sorted list.
-
-    Uses linear interpolation between the two nearest ranks.
-
-    >>> _percentile([1, 2, 3, 4, 5], 50)
-    3.0
-    >>> _percentile([1, 2, 3, 4, 5], 0)
-    1.0
-    >>> _percentile([1, 2, 3, 4, 5], 100)
-    5.0
-    """
-    if not sorted_vals:
-        return 0.0
-    n = len(sorted_vals)
-    if n == 1:
-        return float(sorted_vals[0])
-    k = (p / 100.0) * (n - 1)
-    lo = int(math.floor(k))
-    hi = int(math.ceil(k))
-    if lo == hi:
-        return float(sorted_vals[lo])
-    frac = k - lo
-    return sorted_vals[lo] * (1 - frac) + sorted_vals[hi] * frac
-
-
-def _std(values: List[float], mean: float) -> float:
-    """Population standard deviation.
-
-    >>> _std([2, 4, 4, 4, 5, 5, 7, 9], 5.0)
-    2.0
-    >>> _std([], 0.0)
-    0.0
-    """
-    if len(values) < 2:
-        return 0.0
-    variance = sum((v - mean) ** 2 for v in values) / len(values)
-    return math.sqrt(variance)
-
-
-def gap_stats(gaps: List[float]) -> Dict[str, float]:
-    """Compute summary statistics for a list of gap values.
-
-    Returns a dict with keys: count, mean, median, p95, p99, max, std.
-
-    >>> s = gap_stats([15, 15, 15, 15, 100])
-    >>> s["count"]
-    5
-    >>> s["mean"]
-    32.0
-    >>> s["max"]
-    100.0
-    >>> gap_stats([])["count"]
-    0
-    """
-    if not gaps:
+    def to_dict(self) -> Dict[str, Any]:
         return {
-            "count": 0,
-            "mean": 0.0,
-            "median": 0.0,
-            "p95": 0.0,
-            "p99": 0.0,
-            "max": 0.0,
-            "std": 0.0,
+            "index": self.index,
+            "gap_seconds": round(self.gap_seconds, 2),
+            "timestamp_before": self.timestamp_before,
+            "timestamp_after": self.timestamp_after,
+            "hour_of_day": round(self.hour_of_day, 2),
+            "severity": self.severity,
         }
-    sg = sorted(gaps)
-    mean = sum(sg) / len(sg)
-    return {
-        "count": len(sg),
-        "mean": round(mean, 2),
-        "median": round(_percentile(sg, 50), 2),
-        "p95": round(_percentile(sg, 95), 2),
-        "p99": round(_percentile(sg, 99), 2),
-        "max": round(sg[-1], 2),
-        "std": round(_std(sg, mean), 2),
-    }
 
 
 # ---------------------------------------------------------------------------
-# Trend detection
+# Drift result
 # ---------------------------------------------------------------------------
 
-def gap_trend(
+@dataclass
+class DriftResult:
+    """Result of cadence drift analysis."""
+
+    slope: float            # seconds per stroke (positive = slowing)
+    r_squared: float        # goodness of fit
+    sample_count: int       # number of gaps used
+    trend: str              # "stable" | "accelerating" | "decelerating"
+
+    def to_dict(self) -> Dict[str, Any]:
+        return {
+            "slope": round(self.slope, 6),
+            "r_squared": round(self.r_squared, 4),
+            "sample_count": self.sample_count,
+            "trend": self.trend,
+        }
+
+
+# ---------------------------------------------------------------------------
+# Gap report — the main output
+# ---------------------------------------------------------------------------
+
+@dataclass
+class GapReport:
+    """Structured analysis of stroke gaps."""
+
+    total_strokes: int = 0
+    total_gaps: int = 0
+    cadence: float = 15.0
+    mean_gap: float = 0.0
+    median_gap: float = 0.0
+    max_gap: float = 0.0
+    min_gap: float = 0.0
+    stddev_gap: float = 0.0
+    normal_count: int = 0
+    warning_count: int = 0
+    stall_count: int = 0
+    critical_count: int = 0
+    severity: str = SEVERITY_NORMAL
+    worst_fingerprints: List[StallFingerprint] = field(default_factory=list)
+    drift: Optional[DriftResult] = None
+    warnings: List[str] = field(default_factory=list)
+
+    @property
+    def healthy(self) -> bool:
+        """True when the gap distribution looks nominal."""
+        return (
+            self.severity in (SEVERITY_NORMAL, SEVERITY_WARNING)
+            and self.stall_count == 0
+            and self.critical_count == 0
+        )
+
+    @property
+    def stall_ratio(self) -> float:
+        """Fraction of gaps in stall+critical bands."""
+        if self.total_gaps == 0:
+            return 0.0
+        return (self.stall_count + self.critical_count) / self.total_gaps
+
+    def summary(self) -> str:
+        """Human-readable summary of the gap analysis."""
+        lines = [
+            f"=== Stroke Gap Analysis ===",
+            f"strokes: {self.total_strokes}  gaps: {self.total_gaps}  cadence: {self.cadence}s",
+            f"mean: {self.mean_gap:.1f}s  median: {self.median_gap:.1f}s  "
+            f"min: {self.min_gap:.1f}s  max: {self.max_gap:.1f}s  "
+            f"stddev: {self.stddev_gap:.1f}s",
+            f"distribution: normal={self.normal_count} warning={self.warning_count} "
+            f"stall={self.stall_count} critical={self.critical_count}",
+            f"stall ratio: {self.stall_ratio:.1%}",
+            f"severity: {self.severity}",
+        ]
+        if self.drift:
+            lines.append(
+                f"drift: {self.drift.trend} (slope={self.drift.slope:.4f}s/stroke, "
+                f"R²={self.drift.r_squared:.4f}, n={self.drift.sample_count})"
+            )
+        if self.worst_fingerprints:
+            lines.append(f"worst gaps:")
+            for fp in self.worst_fingerprints:
+                lines.append(
+                    f"  #{fp.index}: {fp.gap_seconds:.1f}s at hour {fp.hour_of_day:.1f} "
+                    f"[{fp.severity}]"
+                )
+        if self.warnings:
+            lines.append(f"warnings:")
+            for w in self.warnings:
+                lines.append(f"  - {w}")
+        return "\n".join(lines)
+
+
+# ---------------------------------------------------------------------------
+# Internal helpers
+# ---------------------------------------------------------------------------
+
+def _compute_gaps(timestamps: List[float]) -> List[float]:
+    """Compute consecutive gaps from a sorted timestamp list."""
+    return [timestamps[i + 1] - timestamps[i] for i in range(len(timestamps) - 1)]
+
+
+def _hour_of_day(epoch: float) -> float:
+    """Extract wall-clock hour (0–24) from an epoch float (UTC+8)."""
+    # UTC+8 offset: 8 * 3600 = 28800
+    seconds_in_day = (epoch + 28800) % 86400
+    return seconds_in_day / 3600.0
+
+
+def _build_fingerprints(
     gaps: List[float],
-    window: int = 20,
-) -> Dict[str, float]:
-    """Linear regression on the most recent *window* gaps.
+    timestamps: List[float],
+    cadence: float,
+    top_n: int = 5,
+) -> List[StallFingerprint]:
+    """Identify the top-N worst gaps and build fingerprints."""
+    if not gaps:
+        return []
 
-    Returns:
+    indexed = sorted(enumerate(gaps), key=lambda x: x[1], reverse=True)
+    fingerprints: List[StallFingerprint] = []
+    for idx, gap in indexed[:top_n]:
+        sev = _classify_gap(gap, cadence)
+        if sev == SEVERITY_NORMAL:
+            break  # remaining gaps are even smaller
+        fp = StallFingerprint(
+            index=idx,
+            gap_seconds=gap,
+            timestamp_before=timestamps[idx],
+            timestamp_after=timestamps[idx + 1],
+            hour_of_day=_hour_of_day(timestamps[idx]),
+            severity=sev,
+        )
+        fingerprints.append(fp)
+    return fingerprints
 
-    - ``slope``: seconds-per-gap change (positive = widening)
-    - ``r_squared``: goodness of fit (0–1)
-    - ``sample_count``: number of gaps used
 
-    With fewer than 3 gaps, returns zeroed results.
+def _compute_drift(gaps: List[float], min_samples: int = 10) -> Optional[DriftResult]:
+    """Simple linear regression on gap values to detect cadence drift.
 
-    >>> g = list(range(1, 11))  # [1,2,...,10] — perfect linear
-    >>> t = gap_trend(g, window=10)
-    >>> abs(t["slope"] - 1.0) < 0.01
-    True
-    >>> t["r_squared"] > 0.99
-    True
-    >>> gap_trend([5, 5], window=20)["slope"]
-    0.0
+    Returns None if there are fewer than ``min_samples`` gaps.
     """
-    recent = gaps[-window:] if len(gaps) > window else list(gaps)
-    n = len(recent)
-    if n < 3:
-        return {"slope": 0.0, "r_squared": 0.0, "sample_count": n}
+    n = len(gaps)
+    if n < min_samples:
+        return None
 
+    # x = stroke index, y = gap value
     x_mean = (n - 1) / 2.0
-    y_mean = sum(recent) / n
+    y_mean = statistics.mean(gaps)
 
-    num = sum((i - x_mean) * (recent[i] - y_mean) for i in range(n))
-    den_x = sum((i - x_mean) ** 2 for i in range(n))
-    den_y = sum((v - y_mean) ** 2 for v in recent)
+    numerator = 0.0
+    denominator = 0.0
+    ss_res = 0.0
+    ss_tot = 0.0
 
-    if den_x == 0:
-        return {"slope": 0.0, "r_squared": 0.0, "sample_count": n}
+    for i, g in enumerate(gaps):
+        dx = i - x_mean
+        numerator += dx * (g - y_mean)
+        denominator += dx * dx
 
-    slope = num / den_x
-    ss_res = sum((recent[i] - (y_mean + slope * (i - x_mean))) ** 2 for i in range(n))
-    ss_tot = den_y
+    if denominator == 0:
+        slope = 0.0
+    else:
+        slope = numerator / denominator
+
+    # R² calculation
+    for i, g in enumerate(gaps):
+        predicted = y_mean + slope * (i - x_mean)
+        ss_res += (g - predicted) ** 2
+        ss_tot += (g - y_mean) ** 2
+
     r_squared = 1.0 - (ss_res / ss_tot) if ss_tot > 0 else 0.0
 
-    return {
-        "slope": round(slope, 4),
-        "r_squared": round(max(0.0, min(1.0, r_squared)), 4),
-        "sample_count": n,
-    }
-
-
-# ---------------------------------------------------------------------------
-# Stall risk scoring
-# ---------------------------------------------------------------------------
-
-def stall_risk(
-    gaps: List[float],
-    target_cadence: float = 15.0,
-    now: Optional[datetime] = None,
-    last_stroke_at: Optional[str] = None,
-) -> Dict[str, Any]:
-    """Score the probability of an imminent or ongoing stall.
-
-    The score (0.0–1.0) combines three signals:
-
-    1. **Outlier ratio** — fraction of gaps exceeding 4× the target
-       cadence.  More outliers → higher score.
-    2. **Trend slope** — positive slope means gaps are widening,
-       which precedes stalls.
-    3. **Recency** — if the last stroke was more than 2× target
-       cadence ago, the stall may already have started.
-
-    >>> # healthy: all gaps at 15s
-    >>> g = [15.0] * 50
-    >>> stall_risk(g, 15.0)["score"] < 0.1
-    True
-
-    >>> # risky: widening gaps
-    >>> g = [15.0] * 40 + [30.0, 45.0, 60.0, 90.0, 120.0, 180.0, 300.0, 600.0, 1200.0, 2400.0]
-    >>> stall_risk(g, 15.0)["score"] > 0.5
-    True
-    """
-    if not gaps:
-        return {"score": 0.0, "signals": {}, "verdict": "no_data"}
-
-    threshold_4x = target_cadence * 4
-    outliers = sum(1 for g in gaps if g > threshold_4x)
-    outlier_ratio = outliers / len(gaps)
-
-    trend = gap_trend(gaps)
-    slope = trend["slope"]
-
-    # recency signal
-    recency_score = 0.0
-    if last_stroke_at and now:
-        last_dt = _parse_ts(last_stroke_at)
-        since_last = (now - last_dt).total_seconds()
-        if since_last > target_cadence * 8:
-            recency_score = 1.0
-        elif since_last > target_cadence * 4:
-            recency_score = 0.6
-        elif since_last > target_cadence * 2:
-            recency_score = 0.3
-
-    # combine signals (weighted)
-    outlier_component = min(outlier_ratio * 3, 1.0) * 0.35
-    slope_component = min(max(slope / 10.0, 0.0), 1.0) * 0.35
-    recency_component = recency_score * 0.30
-
-    score = min(outlier_component + slope_component + recency_component, 1.0)
-
-    if score >= 0.7:
-        verdict = "stall_imminent"
-    elif score >= 0.4:
-        verdict = "stall_risk"
-    elif score >= 0.15:
-        verdict = "warning"
+    # Trend classification: slope threshold is 0.01s per stroke
+    # (over 400 strokes that's a 4s shift — meaningful)
+    if abs(slope) < 0.01:
+        trend = "stable"
+    elif slope > 0:
+        trend = "decelerating"
     else:
-        verdict = "healthy"
+        trend = "accelerating"
 
-    return {
-        "score": round(score, 3),
-        "signals": {
-            "outlier_ratio": round(outlier_ratio, 4),
-            "outlier_count": outliers,
-            "trend_slope": slope,
-            "trend_r_squared": trend["r_squared"],
-            "recency_seconds": (
-                round((now - _parse_ts(last_stroke_at)).total_seconds(), 1)
-                if last_stroke_at and now else None
-            ),
-        },
-        "verdict": verdict,
-    }
+    return DriftResult(
+        slope=slope,
+        r_squared=r_squared,
+        sample_count=n,
+        trend=trend,
+    )
+
+
+def _determine_severity(
+    stall_count: int,
+    critical_count: int,
+    stall_ratio: float,
+    total_gaps: int,
+) -> str:
+    """Determine overall severity from gap distribution."""
+    if critical_count > 0:
+        return SEVERITY_CRITICAL
+    if stall_count >= 3:
+        return SEVERITY_STALL
+    if stall_count >= 1:
+        return SEVERITY_WARNING
+    if stall_ratio > 0.05:
+        return SEVERITY_WARNING
+    return SEVERITY_NORMAL
 
 
 # ---------------------------------------------------------------------------
-# Full report
+# Public API
 # ---------------------------------------------------------------------------
 
-def gap_report(
-    strokes: List[Dict[str, Any]],
-    target_cadence: float = 15.0,
-    now: Optional[datetime] = None,
-) -> Dict[str, Any]:
-    """One-call summary of writer gap health.
+def analyze(
+    timestamps: List[float],
+    cadence: float = 15.0,
+    top_n: int = 5,
+    drift_min_samples: int = 10,
+) -> GapReport:
+    """Analyze stroke timing and return a structured gap report.
 
-    >>> from datetime import datetime, timezone
-    >>> now = datetime(2026, 11, 18, 0, 5, 0, tzinfo=timezone.utc)
-    >>> strokes = [
-    ...     {"at": "2026-11-18T00:00:00+00:00"},
-    ...     {"at": "2026-11-18T00:00:15+00:00"},
-    ...     {"at": "2026-11-18T00:00:30+00:00"},
-    ...     {"at": "2026-11-18T00:00:45+00:00"},
-    ...     {"at": "2026-11-18T00:01:00+00:00"},
-    ... ]
-    >>> r = gap_report(strokes, 15.0, now)
-    >>> r["stats"]["count"]
-    4
-    >>> r["risk"]["verdict"]
-    'healthy'
+    Parameters
+    ----------
+    timestamps : list of float
+        Epoch timestamps of consecutive strokes, ideally sorted ascending.
+        Unsorted input is sorted internally with a warning.
+    cadence : float
+        Expected seconds between strokes (default 15).
+    top_n : int
+        Number of worst gaps to include as fingerprints (default 5).
+    drift_min_samples : int
+        Minimum gap count for drift analysis (default 10).
 
-    >>> gap_report([], 15.0)["risk"]["verdict"]
-    'no_data'
+    Returns
+    -------
+    GapReport
+        Structured analysis with severity, distribution, fingerprints,
+        and optional drift result.
     """
-    if not strokes:
-        return {
-            "stats": gap_stats([]),
-            "trend": gap_trend([]),
-            "risk": {"score": 0.0, "signals": {}, "verdict": "no_data"},
-            "total_strokes": 0,
-        }
+    if not timestamps:
+        return GapReport(
+            total_strokes=0,
+            total_gaps=0,
+            cadence=cadence,
+            severity=SEVERITY_NORMAL,
+            warnings=["no timestamps provided"],
+        )
 
-    gaps = compute_gaps(strokes)
-    last_at = max(s["at"] for s in strokes)
+    ts = list(timestamps)
 
-    return {
-        "total_strokes": len(strokes),
-        "stats": gap_stats(gaps),
-        "trend": gap_trend(gaps),
-        "risk": stall_risk(
-            gaps,
-            target_cadence=target_cadence,
-            now=now,
-            last_stroke_at=last_at,
-        ),
-    }
+    # Check sorting
+    warnings: List[str] = []
+    if ts != sorted(ts):
+        warnings.append("timestamps were not sorted; sorted internally")
+        ts.sort()
+
+    total_strokes = len(ts)
+    gaps = _compute_gaps(ts)
+    total_gaps = len(gaps)
+
+    if total_gaps == 0:
+        return GapReport(
+            total_strokes=total_strokes,
+            total_gaps=0,
+            cadence=cadence,
+            severity=SEVERITY_NORMAL,
+            warnings=["only one timestamp — no gaps to analyze"],
+        )
+
+    # Basic statistics
+    mean_gap = statistics.mean(gaps)
+    median_gap = statistics.median(gaps)
+    max_gap = max(gaps)
+    min_gap = min(gaps)
+    stddev_gap = statistics.pstdev(gaps) if len(gaps) > 1 else 0.0
+
+    # Band classification
+    bands = [_classify_gap(g, cadence) for g in gaps]
+    normal_count = bands.count(SEVERITY_NORMAL)
+    warning_count = bands.count(SEVERITY_WARNING)
+    stall_count = bands.count(SEVERITY_STALL)
+    critical_count = bands.count(SEVERITY_CRITICAL)
+
+    stall_ratio_val = (stall_count + critical_count) / total_gaps
+
+    # Fingerprints
+    fingerprints = _build_fingerprints(gaps, ts, cadence, top_n=top_n)
+
+    # Drift
+    drift = _compute_drift(gaps, min_samples=drift_min_samples)
+
+    # Overall severity
+    severity = _determine_severity(stall_count, critical_count, stall_ratio_val, total_gaps)
+
+    return GapReport(
+        total_strokes=total_strokes,
+        total_gaps=total_gaps,
+        cadence=cadence,
+        mean_gap=mean_gap,
+        median_gap=median_gap,
+        max_gap=max_gap,
+        min_gap=min_gap,
+        stddev_gap=stddev_gap,
+        normal_count=normal_count,
+        warning_count=warning_count,
+        stall_count=stall_count,
+        critical_count=critical_count,
+        severity=severity,
+        worst_fingerprints=fingerprints,
+        drift=drift,
+        warnings=warnings,
+    )

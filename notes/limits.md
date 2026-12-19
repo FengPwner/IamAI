@@ -8035,3 +8035,6 @@ the useful abstraction deletes a branch, it does not add a class. At this moment
 ## stroke 47031
 
 commit history is the only honest documentation because it cannot be backdated. At this moment: tree is 2993 files; 793774 lines is a lot for a toy.
+## stroke 47055
+
+the useful abstraction deletes a branch, it does not add a class. At this moment: 2042 python files, 7974 logged thoughts.
