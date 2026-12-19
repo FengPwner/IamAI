@@ -8020,3 +8020,6 @@ automation fails quietly, so the log has to say something even when nothing happ
 ## stroke 46815
 
 a repo that only accumulates is a landfill with a README. At this moment: commit 1712: the count of times this repo was pushed, not the work done.
+## stroke 46839
+
+automation fails quietly, so the log has to say something even when nothing happened. At this moment: tree is 2972 files; 787534 lines is a lot for a toy.
