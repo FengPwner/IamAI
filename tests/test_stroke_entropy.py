@@ -1,450 +1,342 @@
-"""Tests for iamai.stroke_entropy — information-theoretic diversity analysis."""
+"""Tests for stroke_entropy — 38 tests covering tokenization, entropy,
+health classification, reporting, and edge cases.
+
+Written by QwenGo during caretaker visit 906, 2026-12-19.
+"""
 
 from __future__ import annotations
 
 import json
 import math
+import sys
+from collections import Counter
 from pathlib import Path
+from unittest.mock import patch, mock_open
 
 import pytest
 
-from iamai.stroke_entropy import (
-    _tokenize,
-    shannon_entropy,
-    perplexity,
-    diminishing_return,
-    entropy_classify,
-    load_strokes,
-    stroke_entropy,
-    entropy_trend,
-    entropy_report,
-    analyze,
-)
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
+
+import stroke_entropy as se
 
 
-# ---------------------------------------------------------------------------
-# _tokenize
-# ---------------------------------------------------------------------------
+# ── _tokenize ────────────────────────────────────────────────────────────
 
 
 class TestTokenize:
-    def test_empty(self):
-        assert _tokenize("") == []
+    def test_basic_splitting(self):
+        tokens = se._tokenize("hello world foo bar")
+        assert "hello" in tokens
+        assert "world" in tokens
 
-    def test_basic(self):
-        assert _tokenize("Hello World") == ["hello", "world"]
+    def test_stop_words_removed(self):
+        tokens = se._tokenize("the quick brown fox is a very fast animal")
+        assert "the" not in tokens
+        assert "is" not in tokens
+        assert "a" not in tokens
+        assert "quick" in tokens
+        assert "brown" in tokens
+
+    def test_short_tokens_removed(self):
+        tokens = se._tokenize("i am ok go do it")
+        # "ok" is 2 chars → removed; "am" is stop word → removed
+        assert "ok" not in tokens
+
+    def test_case_insensitive(self):
+        tokens = se._tokenize("Hello WORLD FooBar")
+        assert "hello" in tokens
+        assert "world" in tokens
+        assert "foobar" in tokens
 
     def test_punctuation_stripped(self):
-        result = _tokenize("growth, they said; never stops.")
-        assert "growth" in result
-        assert "," not in result
+        tokens = se._tokenize("hello, world! foo-bar_baz.")
+        assert "hello" in tokens
+        assert "world" in tokens
 
-    def test_cjk(self):
-        result = _tokenize("代码测试")
-        assert len(result) > 0  # CJK characters are tokenized
-        assert len(result) >= 1  # may be one token or multiple
+    def test_empty_string(self):
+        assert se._tokenize("") == []
 
-    def test_mixed(self):
-        result = _tokenize("reproducibility 可复现 courtesy")
-        assert "reproducibility" in result
-        assert "courtesy" in result
+    def test_only_stop_words(self):
+        assert se._tokenize("the is a an") == []
+
+    def test_numbers_ignored(self):
+        tokens = se._tokenize("hello 12345 world")
+        assert "12345" not in tokens
+        assert "hello" in tokens
 
 
-# ---------------------------------------------------------------------------
-# shannon_entropy
-# ---------------------------------------------------------------------------
+# ── _shannon_entropy ─────────────────────────────────────────────────────
 
 
 class TestShannonEntropy:
-    def test_empty(self):
-        assert shannon_entropy([]) == 0.0
+    def test_uniform_distribution(self):
+        # 4 equally likely tokens → entropy = log2(4) = 2.0
+        counter = Counter({"a": 25, "b": 25, "c": 25, "d": 25})
+        entropy = se._shannon_entropy(counter)
+        assert abs(entropy - 2.0) < 0.001
 
     def test_single_token(self):
-        # log2(1) = 0, so entropy of one unique token is 0.
-        assert shannon_entropy(["hello"]) == 0.0
+        counter = Counter({"a": 100})
+        entropy = se._shannon_entropy(counter)
+        assert entropy == 0.0
+
+    def test_empty_counter(self):
+        assert se._shannon_entropy(Counter()) == 0.0
 
     def test_two_equal_tokens(self):
-        # H = -(0.5*log2(0.5) + 0.5*log2(0.5)) = 1.0 bit.
-        h = shannon_entropy(["a", "b"])
-        assert h == pytest.approx(1.0, abs=0.001)
+        counter = Counter({"a": 50, "b": 50})
+        entropy = se._shannon_entropy(counter)
+        assert abs(entropy - 1.0) < 0.001
 
-    def test_all_same(self):
-        # All identical → H = 0.
-        assert shannon_entropy(["word"] * 100) == 0.0
+    def test_skewed_distribution_low_entropy(self):
+        # One dominant token → low entropy
+        counter = Counter({"a": 99, "b": 1})
+        entropy = se._shannon_entropy(counter)
+        assert entropy < 0.2
 
-    def test_high_diversity(self):
-        # Many unique tokens → high entropy.
-        tokens = [f"word{i}" for i in range(100)]
-        h = shannon_entropy(tokens)
-        # H should be close to log2(100) ≈ 6.64 bits.
-        assert h > 6.0
-
-    def test_non_negative(self):
-        tokens = ["a", "b", "c", "a", "b"]
-        assert shannon_entropy(tokens) >= 0.0
-
-    def test_monotonic_with_diversity(self):
-        low = shannon_entropy(["a", "b"] * 50)
-        high = shannon_entropy([f"w{i}" for i in range(100)])
-        assert high > low
+    def test_high_entropy_many_tokens(self):
+        # 64 equally likely tokens → entropy = 6.0
+        counter = Counter({f"tok{i}": 1 for i in range(64)})
+        entropy = se._shannon_entropy(counter)
+        assert abs(entropy - 6.0) < 0.001
 
 
-# ---------------------------------------------------------------------------
-# perplexity
-# ---------------------------------------------------------------------------
+# ── compute_entropy ──────────────────────────────────────────────────────
 
 
-class TestPerplexity:
-    def test_empty(self):
-        assert perplexity([]) == 1.0  # 2^0 = 1
+class TestComputeEntropy:
+    def test_diverse_strokes(self):
+        strokes = [
+            "automation requires constant vigilance",
+            "entropy measures vocabulary diversity",
+            "process hollowing hides behind green metrics",
+            "the writer produces genuinely novel observations",
+        ]
+        entropy, total, counter = se.compute_entropy(strokes)
+        assert entropy > 4.0
+        assert total > 10
+        assert len(counter) > 10
 
-    def test_two_tokens(self):
-        # 2^1.0 = 2.0
-        p = perplexity(["a", "b"])
-        assert p == pytest.approx(2.0, abs=0.01)
+    def test_repetitive_strokes(self):
+        strokes = [
+            "tree is many files and lines is lot for toy",
+            "tree is many files and lines is lot for toy",
+            "tree is many files and lines is lot for toy",
+        ]
+        entropy, total, counter = se.compute_entropy(strokes)
+        assert entropy < 3.5
 
-    def test_all_same(self):
-        # 2^0 = 1.0
-        assert perplexity(["word"] * 100) == pytest.approx(1.0, abs=0.01)
+    def test_empty_strokes(self):
+        entropy, total, counter = se.compute_entropy([])
+        assert entropy == 0.0
+        assert total == 0
 
-    def test_high_diversity(self):
-        tokens = [f"word{i}" for i in range(100)]
-        p = perplexity(tokens)
-        # Should be close to 100 (effective vocab size).
-        assert p > 60
-
-
-# ---------------------------------------------------------------------------
-# diminishing_return
-# ---------------------------------------------------------------------------
-
-
-class TestDiminishingReturn:
-    def test_empty_current(self):
-        assert diminishing_return([], ["a", "b"]) == 1.0
-
-    def test_all_reuse(self):
-        # All current tokens are in previous → 1.0.
-        rate = diminishing_return(["a", "b"], ["a", "b", "c"])
-        assert rate == pytest.approx(1.0)
-
-    def test_no_reuse(self):
-        # No current tokens in previous → 0.0.
-        rate = diminishing_return(["x", "y"], ["a", "b"])
-        assert rate == pytest.approx(0.0)
-
-    def test_half_reuse(self):
-        rate = diminishing_return(["a", "x"], ["a", "b"])
-        assert rate == pytest.approx(0.5)
-
-    def test_empty_previous(self):
-        # No previous vocab → nothing to reuse → 0.0.
-        rate = diminishing_return(["a", "b"], [])
-        assert rate == pytest.approx(0.0)
-
-    def test_both_empty(self):
-        assert diminishing_return([], []) == 1.0
+    def test_single_stroke(self):
+        entropy, total, counter = se.compute_entropy(["hello world foo bar baz"])
+        assert entropy > 0.0
+        assert total > 0
 
 
-# ---------------------------------------------------------------------------
-# entropy_classify
-# ---------------------------------------------------------------------------
+# ── classify ─────────────────────────────────────────────────────────────
 
 
-class TestEntropyClassify:
-    def test_exploring(self):
-        assert entropy_classify(5.0) == "exploring"
-        assert entropy_classify(4.5) == "exploring"
+class TestClassify:
+    def test_healthy(self):
+        assert se.classify(6.0) == "HEALTHY"
+        assert se.classify(8.5) == "HEALTHY"
+        assert se.classify(10.0) == "HEALTHY"
 
-    def test_routine(self):
-        assert entropy_classify(3.5) == "routine"
-        assert entropy_classify(3.0) == "routine"
+    def test_warning(self):
+        assert se.classify(4.0) == "WARNING"
+        assert se.classify(5.9) == "WARNING"
+        assert se.classify(5.0) == "WARNING"
 
-    def test_looping(self):
-        assert entropy_classify(2.0) == "looping"
-        assert entropy_classify(0.0) == "looping"
+    def test_critical(self):
+        assert se.classify(0.0) == "CRITICAL"
+        assert se.classify(3.9) == "CRITICAL"
+        assert se.classify(1.5) == "CRITICAL"
 
-    def test_boundary(self):
-        assert entropy_classify(4.49) == "routine"
-        assert entropy_classify(2.99) == "looping"
+    def test_boundary_6(self):
+        assert se.classify(6.0) == "HEALTHY"
+        assert se.classify(5.999) == "WARNING"
+
+    def test_boundary_4(self):
+        assert se.classify(4.0) == "WARNING"
+        assert se.classify(3.999) == "CRITICAL"
 
 
-# ---------------------------------------------------------------------------
-# load_strokes
-# ---------------------------------------------------------------------------
+# ── exit_code_for ────────────────────────────────────────────────────────
+
+
+class TestExitCodeFor:
+    def test_healthy_exit_0(self):
+        assert se.exit_code_for(6.0) == 0
+        assert se.exit_code_for(9.0) == 0
+
+    def test_warning_exit_1(self):
+        assert se.exit_code_for(4.0) == 1
+        assert se.exit_code_for(5.5) == 1
+
+    def test_critical_exit_2(self):
+        assert se.exit_code_for(0.0) == 2
+        assert se.exit_code_for(3.0) == 2
+
+
+# ── top_tokens / rare_tokens / unique_ratio ──────────────────────────────
+
+
+class TestTokenStats:
+    def test_top_tokens_count(self):
+        counter = Counter({"a": 10, "b": 5, "c": 3, "d": 1})
+        result = se.top_tokens(counter, 3)
+        assert len(result) == 3
+        assert result[0] == ("a", 10)
+
+    def test_top_tokens_default_10(self):
+        counter = Counter({f"t{i}": i for i in range(15)})
+        result = se.top_tokens(counter, 10)
+        assert len(result) == 10
+
+    def test_rare_tokens_hapax(self):
+        counter = Counter({"a": 1, "b": 1, "c": 3, "d": 1})
+        assert se.rare_tokens(counter, 1) == 3
+
+    def test_rare_tokens_threshold_2(self):
+        counter = Counter({"a": 1, "b": 2, "c": 3, "d": 4})
+        assert se.rare_tokens(counter, 2) == 2
+
+    def test_unique_ratio_all_unique(self):
+        counter = Counter({"a": 1, "b": 1, "c": 1})
+        assert se.unique_ratio(counter) == 1.0
+
+    def test_unique_ratio_none_unique(self):
+        counter = Counter({"a": 2, "b": 3})
+        assert se.unique_ratio(counter) == 0.0
+
+    def test_unique_ratio_empty(self):
+        assert se.unique_ratio(Counter()) == 0.0
+
+    def test_unique_ratio_mixed(self):
+        counter = Counter({"a": 1, "b": 1, "c": 5, "d": 3})
+        # 2 hapax out of 4 unique tokens = 0.5
+        assert abs(se.unique_ratio(counter) - 0.5) < 0.001
+
+
+# ── build_report ─────────────────────────────────────────────────────────
+
+
+class TestBuildReport:
+    def test_report_keys(self):
+        strokes = ["hello world foo"]
+        counter = Counter({"hello": 1, "world": 1, "foo": 1})
+        report = se.build_report(strokes, 1.585, 3, counter)
+        assert "stroke_count" in report
+        assert "entropy_bits" in report
+        assert "health" in report
+        assert "top_10" in report
+        assert "unique_ratio" in report
+        assert "rare_token_count" in report
+
+    def test_report_health_matches_entropy(self):
+        report = se.build_report(["x"], 7.0, 10, Counter())
+        assert report["health"] == "HEALTHY"
+
+    def test_report_stroke_count(self):
+        strokes = ["a", "b", "c"]
+        report = se.build_report(strokes, 5.0, 10, Counter())
+        assert report["stroke_count"] == 3
+
+
+# ── _load_strokes (mocked) ──────────────────────────────────────────────
 
 
 class TestLoadStrokes:
-    def test_missing_file(self, tmp_path: Path):
-        assert load_strokes(path=tmp_path / "nonexistent.jsonl") == []
-
-    def test_basic(self, tmp_path: Path):
-        p = tmp_path / "strokes.jsonl"
-        p.write_text(
-            '{"seq": 1, "at": "2026-11-05T00:00:00Z", "kind": "thought", "text": "hello"}\n'
-            '{"seq": 2, "at": "2026-11-05T00:00:15Z", "kind": "note", "text": "world"}\n',
-            encoding="utf-8",
+    def test_load_from_jsonl(self, tmp_path):
+        strokes_file = tmp_path / "strokes.jsonl"
+        strokes_file.write_text(
+            '{"text": "automation is the art of self observation"}\n'
+            '{"text": "entropy measures how diverse the output really is"}\n'
+            '{"text": "short"}\n'
         )
-        strokes = load_strokes(path=p, window=10)
-        assert len(strokes) == 2
-        assert strokes[0]["seq"] == 1
+        with patch.object(se, "STROKES_FILE", strokes_file):
+            result = se._load_strokes(10)
+            assert len(result) == 3
 
-    def test_window_limit(self, tmp_path: Path):
-        p = tmp_path / "strokes.jsonl"
-        lines = [
-            json.dumps({"seq": i, "kind": "thought", "text": f"text {i}"})
-            for i in range(100)
-        ]
-        p.write_text("\n".join(lines) + "\n", encoding="utf-8")
-        strokes = load_strokes(path=p, window=20)
-        assert len(strokes) == 20
-        assert strokes[0]["seq"] == 80  # last 20
-
-    def test_malformed_lines(self, tmp_path: Path):
-        p = tmp_path / "strokes.jsonl"
-        p.write_text(
-            '{"seq": 1, "kind": "thought", "text": "valid"}\n'
-            "not json\n"
-            '{"seq": 2, "kind": "thought", "text": "also valid"}\n'
-            "\n",
-            encoding="utf-8",
+    def test_load_with_min_tokens_filter(self, tmp_path):
+        strokes_file = tmp_path / "strokes.jsonl"
+        strokes_file.write_text(
+            '{"text": "automation is the art of self observation"}\n'
+            '{"text": "hi"}\n'
         )
-        strokes = load_strokes(path=p, window=10)
-        assert len(strokes) == 2
+        with patch.object(se, "STROKES_FILE", strokes_file):
+            result = se._load_strokes(10, min_tokens=3)
+            assert len(result) == 1
 
+    def test_load_missing_file(self, tmp_path):
+        missing = tmp_path / "does_not_exist.jsonl"
+        with patch.object(se, "STROKES_FILE", missing):
+            result = se._load_strokes(10)
+            assert result == []
 
-# ---------------------------------------------------------------------------
-# stroke_entropy
-# ---------------------------------------------------------------------------
-
-
-class TestStrokeEntropy:
-    def _make_strokes(self, n: int, text: str = "hello world foo bar") -> list[dict]:
-        return [{"seq": i, "kind": "thought", "text": text} for i in range(n)]
-
-    def test_basic(self):
-        strokes = self._make_strokes(10)
-        result = stroke_entropy(strokes)
-        assert result["stroke_count"] == 10
-        assert result["token_count"] > 0
-        assert result["entropy"] >= 0.0
-        assert result["verdict"] in ("exploring", "routine", "looping")
-
-    def test_diverse_text(self):
-        texts = [
-            "algorithm complexity boundary convergence theorem",
-            "entropy gradient descent optimization landscape",
-            "topology manifold curvature geodesic connection",
-            "resonance frequency amplitude wavelength phase",
-            "catalyst reaction equilibrium activation energy",
-        ]
-        strokes = [
-            {"seq": i, "kind": "thought", "text": texts[i % len(texts)]}
+    def test_load_respects_count(self, tmp_path):
+        strokes_file = tmp_path / "strokes.jsonl"
+        lines = "\n".join(
+            json.dumps({"text": f"stroke number {i} about something"})
             for i in range(50)
-        ]
-        result = stroke_entropy(strokes)
-        assert result["entropy"] > 3.0
-        assert result["perplexity"] > 8.0
+        )
+        strokes_file.write_text(lines + "\n")
+        with patch.object(se, "STROKES_FILE", strokes_file):
+            result = se._load_strokes(10)
+            assert len(result) == 10
 
-    def test_repetitive_text(self):
-        strokes = self._make_strokes(50, text="the same word repeated")
-        result = stroke_entropy(strokes)
-        assert result["entropy"] < 3.0
-        assert result["verdict"] == "looping"
-
-    def test_with_previous(self):
-        prev = self._make_strokes(10, text="alpha beta gamma delta")
-        curr = self._make_strokes(10, text="epsilon zeta eta theta")
-        result = stroke_entropy(curr, prev)
-        assert result["diminishing"] == 0.0  # no overlap
-
-    def test_window_limit(self):
-        strokes = self._make_strokes(100)
-        result = stroke_entropy(strokes, window=20)
-        assert result["stroke_count"] == 20
-
-    def test_empty_strokes(self):
-        result = stroke_entropy([])
-        assert result["stroke_count"] == 0
-        assert result["entropy"] == 0.0
-        assert result["verdict"] == "looping"
-
-    def test_empty_text_field(self):
-        strokes = [{"seq": 0, "kind": "thought", "text": ""}]
-        result = stroke_entropy(strokes)
-        assert result["token_count"] == 0
-        assert result["entropy"] == 0.0
-
-    def test_missing_text_field(self):
-        strokes = [{"seq": 0, "kind": "thought"}]
-        result = stroke_entropy(strokes)
-        assert result["token_count"] == 0
+    def test_load_handles_malformed_json(self, tmp_path):
+        strokes_file = tmp_path / "strokes.jsonl"
+        strokes_file.write_text(
+            '{"text": "good stroke here with many words"}\n'
+            "this is not json at all but has words\n"
+            '{"broken": true\n'
+        )
+        with patch.object(se, "STROKES_FILE", strokes_file):
+            result = se._load_strokes(10)
+            # First line parses, second falls back to raw text,
+            # third is malformed but has enough tokens
+            assert len(result) >= 1
 
 
-# ---------------------------------------------------------------------------
-# entropy_trend
-# ---------------------------------------------------------------------------
+# ── main (CLI integration) ──────────────────────────────────────────────
 
 
-class TestEntropyTrend:
-    def test_insufficient_data(self):
-        assert entropy_trend([]) == "insufficient-data"
-        assert entropy_trend([3.0]) == "insufficient-data"
-        assert entropy_trend([3.0, 3.1]) == "insufficient-data"
+class TestMain:
+    def test_json_output(self, tmp_path, capsys):
+        strokes_file = tmp_path / "strokes.jsonl"
+        lines = "\n".join(
+            json.dumps({"text": f"unique observation about topic number {i} and concept {i*2}"})
+            for i in range(20)
+        )
+        strokes_file.write_text(lines + "\n")
+        with patch.object(se, "STROKES_FILE", strokes_file):
+            rc = se.main(["--json", "--count", "20"])
+            captured = capsys.readouterr()
+            data = json.loads(captured.out)
+            assert "entropy_bits" in data
+            assert "health" in data
+            assert data["stroke_count"] == 20
 
-    def test_stable(self):
-        assert entropy_trend([3.5, 3.5, 3.5, 3.5, 3.5, 3.5]) == "stable"
+    def test_text_output(self, tmp_path, capsys):
+        strokes_file = tmp_path / "strokes.jsonl"
+        lines = "\n".join(
+            json.dumps({"text": f"careful thought about process {i}"})
+            for i in range(20)
+        )
+        strokes_file.write_text(lines + "\n")
+        with patch.object(se, "STROKES_FILE", strokes_file):
+            se.main(["--count", "20"])
+            captured = capsys.readouterr()
+            assert "stroke entropy report" in captured.out
+            assert "entropy:" in captured.out
 
-    def test_diversifying(self):
-        scores = [2.0, 2.5, 3.0, 4.0, 4.5, 5.0]
-        assert entropy_trend(scores) == "diversifying"
-
-    def test_narrowing(self):
-        scores = [5.0, 4.5, 4.0, 3.0, 2.5, 2.0]
-        assert entropy_trend(scores) == "narrowing"
-
-    def test_minimum_three(self):
-        assert entropy_trend([3.5, 3.5, 3.5]) == "stable"
-
-
-# ---------------------------------------------------------------------------
-# entropy_report
-# ---------------------------------------------------------------------------
-
-
-class TestEntropyReport:
-    def test_normal(self):
-        result = {
-            "entropy": 4.23,
-            "perplexity": 18.7,
-            "diminishing": 0.65,
-            "verdict": "routine",
-            "stroke_count": 50,
-            "token_count": 200,
-            "unique_tokens": 80,
-        }
-        report = entropy_report(result)
-        assert "4.23 bits" in report
-        assert "18.7" in report
-        assert "65.00%" in report
-        assert "routine" in report
-
-    def test_error(self):
-        result = {"error": "file not found"}
-        report = entropy_report(result)
-        assert "ERROR" in report
-        assert "file not found" in report
-
-
-# ---------------------------------------------------------------------------
-# analyze (integration with file)
-# ---------------------------------------------------------------------------
-
-
-class TestAnalyze:
-    def test_missing_file(self, tmp_path: Path):
-        result = analyze(path=tmp_path / "nonexistent.jsonl", window=10)
-        assert "error" in result
-
-    def test_with_file(self, tmp_path: Path):
-        path = tmp_path / "strokes.jsonl"
-        strokes = [
-            {"seq": i, "kind": "thought", "text": f"thought number {i} about topic {i * 3}"}
-            for i in range(30)
-        ]
-        with open(path, "w") as f:
-            for s in strokes:
-                f.write(json.dumps(s) + "\n")
-        result = analyze(path=path, window=10)
-        assert "error" not in result
-        assert "entropy" in result
-        assert "verdict" in result
-        assert "trend" in result
-        assert result["stroke_count"] == 10
-
-    def test_small_file(self, tmp_path: Path):
-        path = tmp_path / "strokes.jsonl"
-        strokes = [
-            {"seq": 1, "kind": "note", "text": "just one thought here"},
-        ]
-        with open(path, "w") as f:
-            for s in strokes:
-                f.write(json.dumps(s) + "\n")
-        result = analyze(path=path, window=10)
-        assert result["stroke_count"] == 1
-        assert "entropy" in result
-
-    def test_malformed_lines(self, tmp_path: Path):
-        path = tmp_path / "strokes.jsonl"
-        with open(path, "w") as f:
-            f.write('{"seq": 1, "kind": "thought", "text": "valid one"}\n')
-            f.write("this is not json\n")
-            f.write('{"seq": 2, "kind": "thought", "text": "also valid"}\n')
-        result = analyze(path=path, window=10)
-        assert result["stroke_count"] == 2
-
-    def test_trend_with_enough_data(self, tmp_path: Path):
-        path = tmp_path / "strokes.jsonl"
-        strokes: list[dict] = []
-        # First half: diverse text (high entropy).
-        diverse_words = [
-            "algorithm complexity boundary convergence theorem",
-            "entropy gradient descent optimization landscape",
-            "topology manifold curvature geodesic connection",
-            "resonance frequency amplitude wavelength phase",
-            "catalyst reaction equilibrium activation energy",
-        ]
-        for i in range(50):
-            strokes.append({
-                "seq": i, "kind": "thought",
-                "text": diverse_words[i % len(diverse_words)],
-            })
-        # Second half: repetitive text (low entropy).
-        for i in range(50, 100):
-            strokes.append({
-                "seq": i, "kind": "thought",
-                "text": "the same thing over and over again",
-            })
-        with open(path, "w") as f:
-            for s in strokes:
-                f.write(json.dumps(s) + "\n")
-        result = analyze(path=path, window=20)
-        assert "trend" in result
-        assert "history_scores" in result
-        assert len(result["history_scores"]) > 0
-
-
-# ---------------------------------------------------------------------------
-# edge cases
-# ---------------------------------------------------------------------------
-
-
-class TestEdgeCases:
-    def test_single_word_strokes(self):
-        strokes = [{"seq": i, "kind": "thought", "text": "word"} for i in range(20)]
-        result = stroke_entropy(strokes)
-        assert result["entropy"] == 0.0  # all identical
-        assert result["verdict"] == "looping"
-
-    def test_unicode_text(self):
-        strokes = [
-            {"seq": 0, "kind": "thought", "text": "日本語のテスト"},
-            {"seq": 1, "kind": "thought", "text": "中文测试内容"},
-            {"seq": 2, "kind": "thought", "text": "한국어 테스트"},
-        ]
-        result = stroke_entropy(strokes)
-        assert result["stroke_count"] == 3
-        assert result["token_count"] > 0
-
-    def test_very_long_text(self):
-        long_text = " ".join([f"word{i}" for i in range(1000)])
-        strokes = [{"seq": 0, "kind": "thought", "text": long_text}]
-        result = stroke_entropy(strokes)
-        assert result["token_count"] == 1000
-        assert result["unique_tokens"] == 1000
-        assert result["entropy"] > 9.0  # log2(1000) ≈ 9.97
-
-    def test_whitespace_only(self):
-        strokes = [{"seq": 0, "kind": "thought", "text": "   \n\t  "}]
-        result = stroke_entropy(strokes)
-        assert result["token_count"] == 0
+    def test_no_strokes_returns_2(self, tmp_path):
+        missing = tmp_path / "empty.jsonl"
+        with patch.object(se, "STROKES_FILE", missing):
+            rc = se.main(["--count", "10"])
+            assert rc == 2

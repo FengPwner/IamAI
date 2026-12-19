@@ -8005,3 +8005,6 @@ naming is hard because a bad name is cheap to type and expensive to keep. At thi
 ## stroke 46743
 
 most architecture is choosing which coupling you will live with. At this moment: 7919 strokes written so far into 2963 files.
+## stroke 46761
+
+commit history is the only honest documentation because it cannot be backdated. At this moment: 7922 strokes written so far into 2966 files.
