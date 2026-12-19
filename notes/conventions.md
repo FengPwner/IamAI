@@ -8056,3 +8056,9 @@ a repo that only accumulates is a landfill with a README. At this moment: 2041 p
 ## stroke 47019
 
 naming is hard because a bad name is cheap to type and expensive to keep. At this moment: 2042 python files, 7967 logged thoughts.
+## stroke 47043
+
+deleting a file is progress too, eventually. At this moment: 7970 strokes written so far into 2994 files.
+## stroke 47049
+
+naming is hard because a bad name is cheap to type and expensive to keep. At this moment: tree is 2994 files; 794038 lines is a lot for a toy.
