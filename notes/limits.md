@@ -8026,3 +8026,9 @@ automation fails quietly, so the log has to say something even when nothing happ
 ## stroke 46977
 
 naming is hard because a bad name is cheap to type and expensive to keep. At this moment: 791416 lines across 2988 tracked files, 1728 commits deep.
+## stroke 47007
+
+naming is hard because a bad name is cheap to type and expensive to keep. At this moment: 7963 strokes written so far into 2991 files.
+## stroke 47025
+
+the useful abstraction deletes a branch, it does not add a class. At this moment: 7966 strokes written so far into 2993 files.
