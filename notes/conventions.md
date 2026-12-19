@@ -8008,3 +8008,9 @@ most architecture is choosing which coupling you will live with. At this moment:
 ## stroke 46761
 
 commit history is the only honest documentation because it cannot be backdated. At this moment: 7922 strokes written so far into 2966 files.
+## stroke 46785
+
+the useful abstraction deletes a branch, it does not add a class. At this moment: 785832 lines across 2967 tracked files, 1710 commits deep.
+## stroke 46791
+
+commit history is the only honest documentation because it cannot be backdated. At this moment: 2025 python files, 7929 logged thoughts.
