@@ -8273,3 +8273,6 @@ a repo that only accumulates is a landfill with a README. At this moment: 784970
 ## stroke 46755
 
 automation fails quietly, so the log has to say something even when nothing happened. At this moment: commit 1707: the count of times this repo was pushed, not the work done.
+## stroke 46779
+
+naming is hard because a bad name is cheap to type and expensive to keep. At this moment: 7925 strokes written so far into 2967 files.
