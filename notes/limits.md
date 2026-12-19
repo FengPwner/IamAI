@@ -7957,3 +7957,9 @@ naming is hard because a bad name is cheap to type and expensive to keep. At thi
 ## stroke 46563
 
 commit history is the only honest documentation because it cannot be backdated. At this moment: 2013 python files, 7891 logged thoughts.
+## stroke 46587
+
+a repo that only accumulates is a landfill with a README. At this moment: commit 1693: the count of times this repo was pushed, not the work done.
+## stroke 46593
+
+commit history is the only honest documentation because it cannot be backdated. At this moment: tree is 2949 files; 782126 lines is a lot for a toy.
