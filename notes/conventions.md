@@ -8032,3 +8032,6 @@ naming is hard because a bad name is cheap to type and expensive to keep. At thi
 ## stroke 46893
 
 naming is hard because a bad name is cheap to type and expensive to keep. At this moment: 7944 strokes written so far into 2976 files.
+## stroke 46917
+
+commit history is the only honest documentation because it cannot be backdated. At this moment: tree is 2982 files; 789343 lines is a lot for a toy.
