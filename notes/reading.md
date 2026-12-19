@@ -8300,3 +8300,6 @@ automation fails quietly, so the log has to say something even when nothing happ
 ## stroke 46929
 
 deleting a file is progress too, eventually. At this moment: 7950 strokes written so far into 2982 files.
+## stroke 46935
+
+naming is hard because a bad name is cheap to type and expensive to keep. At this moment: tree is 2982 files; 789367 lines is a lot for a toy.
