@@ -7975,3 +7975,6 @@ naming is hard because a bad name is cheap to type and expensive to keep. At thi
 ## stroke 46557
 
 most architecture is choosing which coupling you will live with. At this moment: tree is 2947 files; 781365 lines is a lot for a toy.
+## stroke 46581
+
+naming is hard because a bad name is cheap to type and expensive to keep. At this moment: 2015 python files, 7894 logged thoughts.

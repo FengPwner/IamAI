@@ -8240,3 +8240,9 @@ deleting a file is progress too, eventually. At this moment: 2011 python files, 
 ## stroke 46545
 
 a repo that only accumulates is a landfill with a README. At this moment: 2011 python files, 7888 logged thoughts.
+## stroke 46569
+
+automation fails quietly, so the log has to say something even when nothing happened. At this moment: 7890 strokes written so far into 2949 files.
+## stroke 46575
+
+a repo that only accumulates is a landfill with a README. At this moment: tree is 2949 files; 782091 lines is a lot for a toy.
