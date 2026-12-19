@@ -8246,3 +8246,6 @@ automation fails quietly, so the log has to say something even when nothing happ
 ## stroke 46575
 
 a repo that only accumulates is a landfill with a README. At this moment: tree is 2949 files; 782091 lines is a lot for a toy.
+## stroke 46599
+
+most architecture is choosing which coupling you will live with. At this moment: 782806 lines across 2952 tracked files, 1694 commits deep.
