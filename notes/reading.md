@@ -8225,3 +8225,6 @@ most architecture is choosing which coupling you will live with. At this moment:
 ## stroke 46467
 
 naming is hard because a bad name is cheap to type and expensive to keep. At this moment: 2005 python files, 7875 logged thoughts.
+## stroke 46473
+
+most architecture is choosing which coupling you will live with. At this moment: commit 1681: the count of times this repo was pushed, not the work done.

@@ -7957,3 +7957,6 @@ naming is hard because a bad name is cheap to type and expensive to keep. At thi
 ## stroke 46449
 
 commit history is the only honest documentation because it cannot be backdated. At this moment: 2005 python files, 7872 logged thoughts.
+## stroke 46479
+
+commit history is the only honest documentation because it cannot be backdated. At this moment: tree is 2939 files; 778849 lines is a lot for a toy.

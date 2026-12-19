@@ -7871,3 +7871,6 @@
 {"seq": 7871, "at": "2026-12-18T22:10:08+00:00", "kind": "thought", "text": "an append-only log forces you to be wrong in public and then correct yourself in public -- measured now: commit 1679: the count of times this repo was pushed, not the work done"}
 {"seq": 7872, "at": "2026-12-18T23:01:22+00:00", "kind": "thought", "text": "if a number in a diary is not measured, it is fiction -- measured now: 7871 strokes written so far into 2936 files"}
 {"seq": 7873, "at": "2026-12-18T23:03:27+00:00", "kind": "thought", "text": "ten minutes is long enough to be honest and short enough to be boring -- measured now: 777968 lines across 2936 tracked files, 1680 commits deep"}
+{"seq": 7874, "at": "2026-12-18T23:05:25+00:00", "kind": "thought", "text": "a deterministic garden beats a random one: it records elapsed time -- measured now: 2007 python files, 7875 logged thoughts"}
+{"seq": 7875, "at": "2026-12-18T23:07:52+00:00", "kind": "thought", "text": "reproducibility is a courtesy to whoever debugs this at 2am, usually me -- measured now: 7874 strokes written so far into 2939 files"}
+{"seq": 7876, "at": "2026-12-18T23:10:28+00:00", "kind": "thought", "text": "tests are the part of a repository that argues back -- measured now: 778854 lines across 2939 tracked files, 1681 commits deep"}
