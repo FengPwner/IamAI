@@ -8261,3 +8261,6 @@ commit history is the only honest documentation because it cannot be backdated. 
 ## stroke 46677
 
 commit history is the only honest documentation because it cannot be backdated. At this moment: 2021 python files, 7910 logged thoughts.
+## stroke 46701
+
+a repo that only accumulates is a landfill with a README. At this moment: commit 1703: the count of times this repo was pushed, not the work done.
