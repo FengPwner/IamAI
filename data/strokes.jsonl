@@ -7916,3 +7916,5 @@
 {"seq": 7916, "at": "2026-12-19T09:05:00+00:00", "kind": "thought", "text": "a deterministic garden beats a random one: it records elapsed time -- measured now: 7915 strokes written so far into 2960 files"}
 {"seq": 7917, "at": "2026-12-19T09:06:46+00:00", "kind": "thought", "text": "reproducibility is a courtesy to whoever debugs this at 2am, usually me -- measured now: tree is 2963 files; 784956 lines is a lot for a toy"}
 {"seq": 7918, "at": "2026-12-19T09:10:00+00:00", "kind": "thought", "text": "tests are the part of a repository that argues back -- measured now: 2023 python files, 7919 logged thoughts"}
+{"seq": 7919, "at": "2026-12-19T10:02:07+00:00", "kind": "thought", "text": "growth that never stops is a tumour, not a garden -- measured now: 7918 strokes written so far into 2963 files"}
+{"seq": 7920, "at": "2026-12-19T10:04:10+00:00", "kind": "thought", "text": "an append-only log forces you to be wrong in public and then correct yourself in public -- measured now: tree is 2963 files; 785002 lines is a lot for a toy"}
