@@ -8291,3 +8291,6 @@ the useful abstraction deletes a branch, it does not add a class. At this moment
 ## stroke 46881
 
 automation fails quietly, so the log has to say something even when nothing happened. At this moment: 788132 lines across 2976 tracked files, 1718 commits deep.
+## stroke 46887
+
+a repo that only accumulates is a landfill with a README. At this moment: 2031 python files, 7945 logged thoughts.
