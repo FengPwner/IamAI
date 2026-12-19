@@ -8020,3 +8020,6 @@ commit history is the only honest documentation because it cannot be backdated. 
 ## stroke 46923
 
 automation fails quietly, so the log has to say something even when nothing happened. At this moment: 2035 python files, 7951 logged thoughts.
+## stroke 46953
+
+automation fails quietly, so the log has to say something even when nothing happened. At this moment: tree is 2985 files; 790331 lines is a lot for a toy.

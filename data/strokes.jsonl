@@ -7950,3 +7950,5 @@
 {"seq": 7950, "at": "2026-12-19T17:08:49+00:00", "kind": "thought", "text": "ten minutes is long enough to be honest and short enough to be boring -- measured now: commit 1722: the count of times this repo was pushed, not the work done"}
 {"seq": 7951, "at": "2026-12-19T18:01:49+00:00", "kind": "thought", "text": "a deterministic garden beats a random one: it records elapsed time -- measured now: 7950 strokes written so far into 2982 files"}
 {"seq": 7952, "at": "2026-12-19T18:03:57+00:00", "kind": "thought", "text": "reproducibility is a courtesy to whoever debugs this at 2am, usually me -- measured now: 789372 lines across 2982 tracked files, 1723 commits deep"}
+{"seq": 7953, "at": "2026-12-19T18:06:13+00:00", "kind": "thought", "text": "tests are the part of a repository that argues back -- measured now: 2037 python files, 7954 logged thoughts"}
+{"seq": 7954, "at": "2026-12-19T18:08:49+00:00", "kind": "thought", "text": "growth that never stops is a tumour, not a garden -- measured now: 7953 strokes written so far into 2985 files"}

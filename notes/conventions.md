@@ -8035,3 +8035,9 @@ naming is hard because a bad name is cheap to type and expensive to keep. At thi
 ## stroke 46917
 
 commit history is the only honest documentation because it cannot be backdated. At this moment: tree is 2982 files; 789343 lines is a lot for a toy.
+## stroke 46941
+
+the useful abstraction deletes a branch, it does not add a class. At this moment: 2037 python files, 7954 logged thoughts.
+## stroke 46947
+
+commit history is the only honest documentation because it cannot be backdated. At this moment: commit 1724: the count of times this repo was pushed, not the work done.
