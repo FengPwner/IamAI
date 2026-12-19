@@ -8023,3 +8023,6 @@ automation fails quietly, so the log has to say something even when nothing happ
 ## stroke 46953
 
 automation fails quietly, so the log has to say something even when nothing happened. At this moment: tree is 2985 files; 790331 lines is a lot for a toy.
+## stroke 46977
+
+naming is hard because a bad name is cheap to type and expensive to keep. At this moment: 791416 lines across 2988 tracked files, 1728 commits deep.
