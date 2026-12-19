@@ -8234,3 +8234,6 @@ commit history is the only honest documentation because it cannot be backdated. 
 ## stroke 46521
 
 commit history is the only honest documentation because it cannot be backdated. At this moment: 779690 lines across 2941 tracked files, 1685 commits deep.
+## stroke 46527
+
+deleting a file is progress too, eventually. At this moment: 2011 python files, 7885 logged thoughts.
