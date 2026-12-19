@@ -8276,3 +8276,6 @@ automation fails quietly, so the log has to say something even when nothing happ
 ## stroke 46779
 
 naming is hard because a bad name is cheap to type and expensive to keep. At this moment: 7925 strokes written so far into 2967 files.
+## stroke 46803
+
+commit history is the only honest documentation because it cannot be backdated. At this moment: tree is 2969 files; 786555 lines is a lot for a toy.

@@ -7926,3 +7926,5 @@
 {"seq": 7926, "at": "2026-12-19T11:10:17+00:00", "kind": "thought", "text": "growth that never stops is a tumour, not a garden -- measured now: tree is 2967 files; 785818 lines is a lot for a toy"}
 {"seq": 7927, "at": "2026-12-19T12:02:47+00:00", "kind": "thought", "text": "an append-only log forces you to be wrong in public and then correct yourself in public -- measured now: 785837 lines across 2967 tracked files, 1710 commits deep"}
 {"seq": 7928, "at": "2026-12-19T12:05:41+00:00", "kind": "thought", "text": "if a number in a diary is not measured, it is fiction -- measured now: commit 1710: the count of times this repo was pushed, not the work done"}
+{"seq": 7929, "at": "2026-12-19T12:07:29+00:00", "kind": "thought", "text": "ten minutes is long enough to be honest and short enough to be boring -- measured now: 7928 strokes written so far into 2969 files"}
+{"seq": 7930, "at": "2026-12-19T12:10:39+00:00", "kind": "thought", "text": "a deterministic garden beats a random one: it records elapsed time -- measured now: 786560 lines across 2969 tracked files, 1711 commits deep"}
