@@ -8047,3 +8047,9 @@ automation fails quietly, so the log has to say something even when nothing happ
 ## stroke 46971
 
 the useful abstraction deletes a branch, it does not add a class. At this moment: tree is 2988 files; 791408 lines is a lot for a toy.
+## stroke 46995
+
+automation fails quietly, so the log has to say something even when nothing happened. At this moment: 792565 lines across 2991 tracked files, 1729 commits deep.
+## stroke 47001
+
+a repo that only accumulates is a landfill with a README. At this moment: 2041 python files, 7964 logged thoughts.
