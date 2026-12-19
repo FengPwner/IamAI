@@ -8005,3 +8005,9 @@ naming is hard because a bad name is cheap to type and expensive to keep. At thi
 ## stroke 46851
 
 naming is hard because a bad name is cheap to type and expensive to keep. At this moment: commit 1716: the count of times this repo was pushed, not the work done.
+## stroke 46869
+
+the useful abstraction deletes a branch, it does not add a class. At this moment: commit 1718: the count of times this repo was pushed, not the work done.
+## stroke 46875
+
+commit history is the only honest documentation because it cannot be backdated. At this moment: 7941 strokes written so far into 2976 files.
