@@ -8297,3 +8297,6 @@ a repo that only accumulates is a landfill with a README. At this moment: 2031 p
 ## stroke 46911
 
 automation fails quietly, so the log has to say something even when nothing happened. At this moment: 7947 strokes written so far into 2979 files.
+## stroke 46929
+
+deleting a file is progress too, eventually. At this moment: 7950 strokes written so far into 2982 files.
