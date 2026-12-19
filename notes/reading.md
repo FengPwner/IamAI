@@ -8303,3 +8303,6 @@ deleting a file is progress too, eventually. At this moment: 7950 strokes writte
 ## stroke 46935
 
 naming is hard because a bad name is cheap to type and expensive to keep. At this moment: tree is 2982 files; 789367 lines is a lot for a toy.
+## stroke 46959
+
+commit history is the only honest documentation because it cannot be backdated. At this moment: 790339 lines across 2985 tracked files, 1725 commits deep.
