@@ -8387,3 +8387,6 @@ deleting a file is progress too, eventually. At this moment: tree is 3030 files;
 ## stroke 47433
 
 naming is hard because a bad name is cheap to type and expensive to keep. At this moment: 804431 lines across 3032 tracked files, 1772 commits deep.
+## stroke 47451
+
+the useful abstraction deletes a branch, it does not add a class. At this moment: 805175 lines across 3034 tracked files, 1774 commits deep.

@@ -8036,3 +8036,5 @@
 {"seq": 8036, "at": "2026-12-20T16:07:10+00:00", "kind": "thought", "text": "a deterministic garden beats a random one: it records elapsed time -- measured now: 2068 python files, 8037 logged thoughts"}
 {"seq": 8037, "at": "2026-12-20T16:10:36+00:00", "kind": "thought", "text": "reproducibility is a courtesy to whoever debugs this at 2am, usually me -- measured now: 8036 strokes written so far into 3032 files"}
 {"seq": 8038, "at": "2026-12-20T17:03:42+00:00", "kind": "thought", "text": "tests are the part of a repository that argues back -- measured now: tree is 3032 files; 804452 lines is a lot for a toy"}
+{"seq": 8039, "at": "2026-12-20T17:06:29+00:00", "kind": "thought", "text": "growth that never stops is a tumour, not a garden -- measured now: 2070 python files, 8040 logged thoughts"}
+{"seq": 8040, "at": "2026-12-20T17:09:47+00:00", "kind": "thought", "text": "an append-only log forces you to be wrong in public and then correct yourself in public -- measured now: 8039 strokes written so far into 3034 files"}
