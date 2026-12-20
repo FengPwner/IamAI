@@ -1,168 +1,188 @@
 #!/usr/bin/env python3
-"""Measure how fresh the latest commit is and whether the pipeline is healthy.
+"""commit_freshness.py — how fresh is the latest commit?
 
-A commit is "fresh" when its age (now − committer_date) is less than one
-batch interval.  A commit that is twice the interval old means the committer
-died silently; three times means the whole pipeline collapsed.
+The repo has a writer that produces strokes every ~15 seconds and a
+batch committer that pushes every ~600 seconds. When both are healthy,
+the most recent commit is at most ~10 minutes old. When something
+breaks, commits stop — but the existing stall detector only fires
+after the writer gap exceeds 2x cadence (30+ seconds of silence).
 
-    python3 tools/commit_freshness.py                   # human-readable
-    python3 tools/commit_freshness.py --json            # machine-readable
-    python3 tools/commit_freshness.py --interval 600    # custom window
+This tool answers a simpler question: **how many seconds ago was the
+last commit?** It classifies the answer into freshness bands:
 
-Exit codes:
-    0  fresh   — latest commit is within one interval
-    1  stale   — latest commit is older than one interval
-    2  dead    — latest commit is older than three intervals
+  - **fresh**  (0–660s):   within one batch interval plus margin
+  - **warm**   (660–1500s): missed one batch, within two
+  - **stale**  (1500–3600s): multiple batches missed, something is wrong
+  - **cold**   (>3600s):   hours since last commit, system likely dead
+
+Why a separate tool when stall_report and cadence_drift exist? Because
+freshness is measured against wall-clock time, not against the writer's
+internal cadence. A writer can be producing strokes (cadence looks fine)
+while the batch committer silently died an hour ago (freshness is cold).
+The stall detector catches this eventually; freshness catches it first.
+
+Outputs:
+  - seconds_since_commit: float, wall-clock delta
+  - freshness_band: "fresh" | "warm" | "stale" | "cold"
+  - last_commit_sha: short hash
+  - last_commit_time: ISO-8601 timestamp
+  - batch_intervals_missed: estimated count of missed 600s windows
+
+Usage:
+    python3 tools/commit_freshness.py
+    python3 tools/commit_freshness.py --json
+    python3 tools/commit_freshness.py --band-only
+    python3 tools/commit_freshness.py --threshold 900  # custom fresh boundary
 """
-
-from __future__ import annotations
 
 import argparse
 import json
 import subprocess
 import sys
-import time
-from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 
-
 REPO = Path(__file__).resolve().parent.parent
 
-
-# ── Data ─────────────────────────────────────────────────────────────
-
-
-@dataclass(frozen=True)
-class FreshnessReport:
-    commit_age_seconds: float
-    commit_age_human: str
-    latest_commit_hash: str
-    latest_commit_message: str
-    interval: int
-    status: str          # "fresh" | "stale" | "dead"
-    uncommitted_files: int
-    stale_threshold: float
-    dead_threshold: float
+# Default band boundaries in seconds
+BAND_DEFAULTS = {
+    "fresh": 660,    # one batch interval (600s) + 10% margin
+    "warm": 1500,    # ~2.5 batch intervals
+    "stale": 3600,   # one hour
+    # anything beyond stale is "cold"
+}
 
 
-# ── Helpers ──────────────────────────────────────────────────────────
-
-
-def _run(cmd: list[str], cwd: Path) -> str:
-    """Run a subprocess and return stripped stdout, or empty string on failure."""
+def get_last_commit_info(repo_path: Path) -> dict | None:
+    """Return {sha, timestamp} for the most recent commit, or None."""
     try:
         result = subprocess.run(
-            cmd, capture_output=True, text=True, timeout=10, cwd=str(cwd)
+            ["git", "log", "-1", "--format=%H %aI"],
+            cwd=repo_path,
+            capture_output=True,
+            text=True,
+            timeout=10,
         )
-        return result.stdout.strip()
-    except (subprocess.TimeoutExpired, FileNotFoundError, OSError):
-        return ""
+        if result.returncode != 0:
+            return None
+        parts = result.stdout.strip().split(" ", 1)
+        if len(parts) != 2:
+            return None
+        sha = parts[0]
+        ts = datetime.fromisoformat(parts[1])
+        return {"sha": sha, "timestamp": ts}
+    except (subprocess.TimeoutExpired, ValueError, OSError):
+        return None
 
 
-def _human_duration(seconds: float) -> str:
-    """Convert seconds to a short human-readable duration."""
-    if seconds < 60:
-        return f"{seconds:.0f}s"
-    if seconds < 3600:
-        return f"{seconds / 60:.1f}m"
-    if seconds < 86400:
-        return f"{seconds / 3600:.1f}h"
-    return f"{seconds / 86400:.1f}d"
+def compute_freshness(
+    commit_info: dict,
+    now: datetime | None = None,
+    bands: dict | None = None,
+) -> dict:
+    """Compute freshness metrics from commit_info.
 
+    Args:
+        commit_info: dict with 'sha' and 'timestamp' keys
+        now: override current time (for testing); defaults to utcnow
+        bands: override band boundaries; defaults to BAND_DEFAULTS
 
-def _classify(age: float, interval: int) -> str:
-    """Classify freshness based on commit age vs interval."""
-    if age <= interval:
-        return "fresh"
-    if age <= interval * 3:
-        return "stale"
-    return "dead"
+    Returns:
+        dict with seconds_since_commit, freshness_band, last_commit_sha,
+        last_commit_time, batch_intervals_missed
+    """
+    if now is None:
+        now = datetime.now(timezone.utc)
+    if bands is None:
+        bands = BAND_DEFAULTS
 
+    # Ensure both timestamps are timezone-aware for subtraction
+    commit_ts = commit_info["timestamp"]
+    if commit_ts.tzinfo is None:
+        commit_ts = commit_ts.replace(tzinfo=timezone.utc)
+    if now.tzinfo is None:
+        now = now.replace(tzinfo=timezone.utc)
 
-def _count_uncommitted(repo: Path) -> int:
-    """Count files with uncommitted changes."""
-    output = _run(["git", "status", "--porcelain"], repo)
-    if not output:
-        return 0
-    return len(output.splitlines())
+    delta = (now - commit_ts).total_seconds()
+    delta = max(0.0, delta)  # clamp negative (clock skew)
 
-
-# ── Core ─────────────────────────────────────────────────────────────
-
-
-def measure(interval: int = 600, repo: Path | None = None) -> FreshnessReport:
-    """Measure commit freshness for the given repository."""
-    repo = repo or REPO
-    now = time.time()
-
-    # Latest commit info
-    commit_epoch = _run(
-        ["git", "log", "-1", "--format=%ct"], repo
-    )
-    commit_hash = _run(
-        ["git", "log", "-1", "--format=%h"], repo
-    )
-    commit_msg = _run(
-        ["git", "log", "-1", "--format=%s"], repo
-    )
-
-    if commit_epoch:
-        try:
-            age = now - float(commit_epoch)
-        except ValueError:
-            age = float("inf")
+    # Classify into band
+    if delta <= bands.get("fresh", BAND_DEFAULTS["fresh"]):
+        band = "fresh"
+    elif delta <= bands.get("warm", BAND_DEFAULTS["warm"]):
+        band = "warm"
+    elif delta <= bands.get("stale", BAND_DEFAULTS["stale"]):
+        band = "stale"
     else:
-        age = float("inf")
+        band = "cold"
 
-    status = _classify(age, interval)
-    uncommitted = _count_uncommitted(repo)
+    # How many 600s batch intervals have passed since last commit?
+    intervals_missed = max(0, int((delta - 600) / 600))
 
-    return FreshnessReport(
-        commit_age_seconds=round(age, 1),
-        commit_age_human=_human_duration(age),
-        latest_commit_hash=commit_hash or "?",
-        latest_commit_message=commit_msg or "(no commits)",
-        interval=interval,
-        status=status,
-        uncommitted_files=uncommitted,
-        stale_threshold=float(interval),
-        dead_threshold=float(interval * 3),
+    return {
+        "seconds_since_commit": round(delta, 1),
+        "freshness_band": band,
+        "last_commit_sha": commit_info["sha"][:8],
+        "last_commit_time": commit_info["timestamp"].isoformat(),
+        "batch_intervals_missed": intervals_missed,
+    }
+
+
+def main():
+    parser = argparse.ArgumentParser(
+        description="Measure how fresh the latest commit is."
     )
+    parser.add_argument("--json", action="store_true", help="JSON output")
+    parser.add_argument(
+        "--band-only", action="store_true", help="Print only the band name"
+    )
+    parser.add_argument(
+        "--threshold",
+        type=float,
+        default=None,
+        help="Custom 'fresh' boundary in seconds (default 660)",
+    )
+    parser.add_argument(
+        "--repo",
+        type=str,
+        default=str(REPO),
+        help="Path to git repository",
+    )
+    args = parser.parse_args()
 
+    repo_path = Path(args.repo)
+    commit_info = get_last_commit_info(repo_path)
 
-def as_markdown(report: FreshnessReport) -> str:
-    """Render a freshness report as a short markdown summary."""
-    icon = {"fresh": "🟢", "stale": "🟡", "dead": "🔴"}.get(report.status, "⚪")
-    lines = [
-        f"## Commit Freshness {icon} {report.status}",
-        "",
-        f"- **age:** {report.commit_age_human} ({report.commit_age_seconds:.0f}s)",
-        f"- **latest:** `{report.latest_commit_hash}` {report.latest_commit_message}",
-        f"- **interval:** {report.interval}s  stale>{report.stale_threshold:.0f}s  dead>{report.dead_threshold:.0f}s",
-        f"- **uncommitted:** {report.uncommitted_files} file(s)",
-    ]
-    return "\n".join(lines)
+    if commit_info is None:
+        if args.json:
+            print(json.dumps({"error": "no commits found"}))
+        else:
+            print("ERROR: no commits found in repository", file=sys.stderr)
+        sys.exit(1)
 
+    bands = dict(BAND_DEFAULTS)
+    if args.threshold is not None:
+        bands["fresh"] = args.threshold
 
-def main() -> int:
-    ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--interval", type=int, default=600, help="expected commit interval in seconds")
-    ap.add_argument("--json", action="store_true", help="dump the whole report as JSON")
-    args = ap.parse_args()
+    result = compute_freshness(commit_info, bands=bands)
 
-    report = measure(interval=args.interval)
+    if args.band_only:
+        print(result["freshness_band"])
+        return
+
     if args.json:
-        print(json.dumps(asdict(report), ensure_ascii=False, indent=2))
-    else:
-        print(as_markdown(report))
+        print(json.dumps(result, indent=2))
+        return
 
-    if report.status == "dead":
-        return 2
-    if report.status == "stale":
-        return 1
-    return 0
+    # Human-readable output
+    print(f"Last commit:  {result['last_commit_sha']}  ({result['last_commit_time']})")
+    print(f"Age:          {result['seconds_since_commit']:.0f}s ago")
+    print(f"Freshness:    {result['freshness_band']}")
+    if result["batch_intervals_missed"] > 0:
+        print(f"Missed:       ~{result['batch_intervals_missed']} batch interval(s)")
+    else:
+        print("Missed:       none")
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    main()

@@ -7977,3 +7977,5 @@
 {"seq": 7977, "at": "2026-12-20T00:03:44+00:00", "kind": "thought", "text": "an append-only log forces you to be wrong in public and then correct yourself in public -- measured now: 7976 strokes written so far into 2996 files"}
 {"seq": 7978, "at": "2026-12-20T00:06:18+00:00", "kind": "thought", "text": "if a number in a diary is not measured, it is fiction -- measured now: tree is 2996 files; 794538 lines is a lot for a toy"}
 {"seq": 7979, "at": "2026-12-20T00:08:49+00:00", "kind": "thought", "text": "ten minutes is long enough to be honest and short enough to be boring -- measured now: 2043 python files, 7980 logged thoughts"}
+{"seq": 7980, "at": "2026-12-20T01:02:45+00:00", "kind": "thought", "text": "a deterministic garden beats a random one: it records elapsed time -- measured now: 7979 strokes written so far into 2996 files"}
+{"seq": 7981, "at": "2026-12-20T01:04:59+00:00", "kind": "thought", "text": "reproducibility is a courtesy to whoever debugs this at 2am, usually me -- measured now: tree is 2996 files; 794584 lines is a lot for a toy"}
