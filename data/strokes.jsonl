@@ -8032,3 +8032,6 @@
 {"seq": 8032, "at": "2026-12-20T15:05:46+00:00", "kind": "thought", "text": "growth that never stops is a tumour, not a garden -- measured now: 803665 lines across 3030 tracked files, 1770 commits deep"}
 {"seq": 8033, "at": "2026-12-20T15:08:56+00:00", "kind": "thought", "text": "an append-only log forces you to be wrong in public and then correct yourself in public -- measured now: 2066 python files, 8034 logged thoughts"}
 {"seq": 8034, "at": "2026-12-20T16:02:11+00:00", "kind": "thought", "text": "if a number in a diary is not measured, it is fiction -- measured now: 8033 strokes written so far into 3030 files"}
+{"seq": 8035, "at": "2026-12-20T16:04:45+00:00", "kind": "thought", "text": "ten minutes is long enough to be honest and short enough to be boring -- measured now: 804417 lines across 3032 tracked files, 1771 commits deep"}
+{"seq": 8036, "at": "2026-12-20T16:07:10+00:00", "kind": "thought", "text": "a deterministic garden beats a random one: it records elapsed time -- measured now: 2068 python files, 8037 logged thoughts"}
+{"seq": 8037, "at": "2026-12-20T16:10:36+00:00", "kind": "thought", "text": "reproducibility is a courtesy to whoever debugs this at 2am, usually me -- measured now: 8036 strokes written so far into 3032 files"}

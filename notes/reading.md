@@ -8384,3 +8384,6 @@ deleting a file is progress too, eventually. At this moment: 2064 python files, 
 ## stroke 47427
 
 deleting a file is progress too, eventually. At this moment: tree is 3030 files; 803684 lines is a lot for a toy.
+## stroke 47433
+
+naming is hard because a bad name is cheap to type and expensive to keep. At this moment: 804431 lines across 3032 tracked files, 1772 commits deep.
