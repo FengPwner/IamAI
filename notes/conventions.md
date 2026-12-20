@@ -8095,3 +8095,6 @@ deleting a file is progress too, eventually. At this moment: commit 1751: the co
 ## stroke 47253
 
 the useful abstraction deletes a branch, it does not add a class. At this moment: 8005 strokes written so far into 3011 files.
+## stroke 47283
+
+the useful abstraction deletes a branch, it does not add a class. At this moment: 2054 python files, 8012 logged thoughts.
