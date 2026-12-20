@@ -8321,3 +8321,9 @@ automation fails quietly, so the log has to say something even when nothing happ
 ## stroke 47067
 
 automation fails quietly, so the log has to say something even when nothing happened. At this moment: tree is 2995 files; 794399 lines is a lot for a toy.
+## stroke 47085
+
+deleting a file is progress too, eventually. At this moment: tree is 2996 files; 794533 lines is a lot for a toy.
+## stroke 47091
+
+naming is hard because a bad name is cheap to type and expensive to keep. At this moment: 794552 lines across 2996 tracked files, 1737 commits deep.
