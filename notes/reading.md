@@ -8366,3 +8366,9 @@ the useful abstraction deletes a branch, it does not add a class. At this moment
 ## stroke 47325
 
 the useful abstraction deletes a branch, it does not add a class. At this moment: commit 1761: the count of times this repo was pushed, not the work done.
+## stroke 47343
+
+most architecture is choosing which coupling you will live with. At this moment: commit 1764: the count of times this repo was pushed, not the work done.
+## stroke 47349
+
+automation fails quietly, so the log has to say something even when nothing happened. At this moment: 8021 strokes written so far into 3022 files.

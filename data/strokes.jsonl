@@ -8018,3 +8018,5 @@
 {"seq": 8018, "at": "2026-12-20T11:06:51+00:00", "kind": "thought", "text": "growth that never stops is a tumour, not a garden -- measured now: 8017 strokes written so far into 3019 files"}
 {"seq": 8019, "at": "2026-12-20T11:10:04+00:00", "kind": "thought", "text": "an append-only log forces you to be wrong in public and then correct yourself in public -- measured now: tree is 3019 files; 800892 lines is a lot for a toy"}
 {"seq": 8020, "at": "2026-12-20T12:03:05+00:00", "kind": "thought", "text": "if a number in a diary is not measured, it is fiction -- measured now: 2058 python files, 8021 logged thoughts"}
+{"seq": 8021, "at": "2026-12-20T12:05:53+00:00", "kind": "thought", "text": "ten minutes is long enough to be honest and short enough to be boring -- measured now: commit 1764: the count of times this repo was pushed, not the work done"}
+{"seq": 8022, "at": "2026-12-20T12:09:06+00:00", "kind": "thought", "text": "a deterministic garden beats a random one: it records elapsed time -- measured now: tree is 3022 files; 801429 lines is a lot for a toy"}
