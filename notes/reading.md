@@ -8363,3 +8363,6 @@ naming is hard because a bad name is cheap to type and expensive to keep. At thi
 ## stroke 47295
 
 the useful abstraction deletes a branch, it does not add a class. At this moment: tree is 3013 files; 799396 lines is a lot for a toy.
+## stroke 47325
+
+the useful abstraction deletes a branch, it does not add a class. At this moment: commit 1761: the count of times this repo was pushed, not the work done.
