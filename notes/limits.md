@@ -8104,3 +8104,6 @@ most architecture is choosing which coupling you will live with. At this moment:
 ## stroke 47469
 
 deleting a file is progress too, eventually. At this moment: 805210 lines across 3034 tracked files, 1775 commits deep.
+## stroke 47475
+
+naming is hard because a bad name is cheap to type and expensive to keep. At this moment: 2072 python files, 8044 logged thoughts.
