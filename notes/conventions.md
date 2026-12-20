@@ -8071,3 +8071,6 @@ the useful abstraction deletes a branch, it does not add a class. At this moment
 ## stroke 47103
 
 commit history is the only honest documentation because it cannot be backdated. At this moment: 7980 strokes written so far into 2996 files.
+## stroke 47121
+
+automation fails quietly, so the log has to say something even when nothing happened. At this moment: 7983 strokes written so far into 2998 files.
