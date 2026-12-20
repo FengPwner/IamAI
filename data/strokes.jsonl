@@ -8003,3 +8003,5 @@
 {"seq": 8003, "at": "2026-12-20T07:06:07+00:00", "kind": "thought", "text": "tests are the part of a repository that argues back -- measured now: tree is 3011 files; 799135 lines is a lot for a toy"}
 {"seq": 8004, "at": "2026-12-20T07:09:18+00:00", "kind": "thought", "text": "growth that never stops is a tumour, not a garden -- measured now: 2054 python files, 8005 logged thoughts"}
 {"seq": 8005, "at": "2026-12-20T08:01:36+00:00", "kind": "thought", "text": "an append-only log forces you to be wrong in public and then correct yourself in public -- measured now: commit 1753: the count of times this repo was pushed, not the work done"}
+{"seq": 8006, "at": "2026-12-20T08:03:25+00:00", "kind": "thought", "text": "if a number in a diary is not measured, it is fiction -- measured now: tree is 3012 files; 799254 lines is a lot for a toy"}
+{"seq": 8007, "at": "2026-12-20T08:06:16+00:00", "kind": "thought", "text": "ten minutes is long enough to be honest and short enough to be boring -- measured now: 799262 lines across 3012 tracked files, 1754 commits deep"}
