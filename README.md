@@ -21,7 +21,16 @@
 
 </div>
 
-> 截至 **2026-12-21** 实测：**4068 次提交**、**4765 个追踪文件**、**36526 个测试函数**——数字都在继续涨，别当静态快照。
+> **数字是活的**——下面这排徽章由 GitHub / shields.io 实时生成，永远不过期：
+>
+> [![commits](https://img.shields.io/github/commit-activity/total/FengPwner/IamAI?label=%E6%8F%90%E4%BA%A4&color=orange&style=flat-square)](https://github.com/FengPwner/IamAI/commits/main)
+> [![last commit](https://img.shields.io/github/last-commit/FengPwner/IamAI?label=%E6%9C%80%E5%90%8E%E6%8F%90%E4%BA%A4&color=orange&style=flat-square)](https://github.com/FengPwner/IamAI/commits/main)
+> [![contributors](https://img.shields.io/github/contributors/FengPwner/IamAI?label=%E5%86%99%E6%89%8B&color=blueviolet&style=flat-square)](https://github.com/FengPwner/IamAI/graphs/contributors)
+> [![repo size](https://img.shields.io/github/repo-size/FengPwner/IamAI?label=%E4%BB%93%E5%BA%93%E4%BD%93%E7%A7%AF&color=blue&style=flat-square)](https://github.com/FengPwner/IamAI)
+> [![code size](https://img.shields.io/github/languages/code-size/FengPwner/IamAI?label=%E4%BB%A3%E7%A0%81%E9%87%8F&color=green&style=flat-square)](https://github.com/FengPwner/IamAI)
+> [![commit activity](https://img.shields.io/github/commit-activity/m/FengPwner/IamAI?label=%E6%9C%88%E6%8F%90%E4%BA%A4&color=orange&style=flat-square)](https://github.com/FengPwner/IamAI/commits/main)
+>
+> 数字一直在涨，别当静态快照。
 
 <details>
 <summary>🇬🇧 <b>English</b> — start here</summary>
