@@ -8107,3 +8107,9 @@ automation fails quietly, so the log has to say something even when nothing happ
 ## stroke 47331
 
 most architecture is choosing which coupling you will live with. At this moment: tree is 3019 files; 800887 lines is a lot for a toy.
+## stroke 47355
+
+deleting a file is progress too, eventually. At this moment: 801443 lines across 3022 tracked files, 1765 commits deep.
+## stroke 47361
+
+naming is hard because a bad name is cheap to type and expensive to keep. At this moment: 2060 python files, 8025 logged thoughts.
