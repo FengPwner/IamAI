@@ -8098,3 +8098,6 @@ most architecture is choosing which coupling you will live with. At this moment:
 ## stroke 47421
 
 automation fails quietly, so the log has to say something even when nothing happened. At this moment: commit 1770: the count of times this repo was pushed, not the work done.
+## stroke 47445
+
+most architecture is choosing which coupling you will live with. At this moment: tree is 3032 files; 804447 lines is a lot for a toy.
