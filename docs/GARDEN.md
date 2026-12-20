@@ -37230,3 +37230,4 @@ round 47408  bloom 100.0%  plants  146/384
 
 - stroke 47414: round 47414  bloom 100.0%  plants  146/384, bloom 100.0%
 - stroke 47420: round 47420  bloom 100.0%  plants  146/384, bloom 100.0%
+- stroke 47426: round 47426  bloom 100.0%  plants  146/384, bloom 100.0%

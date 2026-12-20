@@ -8381,3 +8381,6 @@ automation fails quietly, so the log has to say something even when nothing happ
 ## stroke 47397
 
 deleting a file is progress too, eventually. At this moment: 2064 python files, 8031 logged thoughts.
+## stroke 47427
+
+deleting a file is progress too, eventually. At this moment: tree is 3030 files; 803684 lines is a lot for a toy.
