@@ -1,222 +1,218 @@
-#!/usr/bin/env python3
-"""writer_heartbeat — detect a silent writer before the batch committer notices.
+"""writer_heartbeat — detect silent writer stalls from stroke timestamps.
 
-The IamAI writer emits a stroke every 15 seconds.  When it stops,
-the batch committer keeps running on stale data, committing nothing
-useful, and the caretaker only learns about the failure on its next
-scheduled visit — potentially hours later.
+A running process is not the same as a working process.  The writer loop
+may be alive but stuck: blocked on I/O, wedged on a lock, or spinning in an
+infinite loop without ever appending a stroke.  OS-level process checks
+(``ps``, ``kill -0``) cannot distinguish "running" from "running but stuck".
 
-This module provides a lightweight heartbeat monitor that:
+This module reads ``data/strokes.jsonl`` and answers: **has the writer
+produced a stroke within the last N seconds?**
 
-1. **Records** each stroke as it arrives (timestamp + sequence number).
-2. **Evaluates** whether the writer is alive based on the gap between
-   the most recent stroke and the current time.
-3. **Classifies** the writer's state into one of three bands:
+Approach
+--------
 
-   - ``healthy`` — last stroke within ``healthy_s`` seconds (default 45).
-   - ``degraded`` — last stroke within ``degraded_s`` seconds (default 120).
-   - ``dead`` — last stroke older than ``degraded_s``, or no stroke ever.
+Rather than parsing the entire file, the reader seeks to the last ``K``
+bytes and scans backwards for the final ``{"at": ...}`` line.  This keeps
+latency constant regardless of file size — important for a repo with 8000+
+strokes and growing.
 
-4. **Reports** a structured dict suitable for logging or alerting.
+Key concepts
+============
 
-Public API::
+===================  ================================================
+concept              meaning
+===================  ================================================
+HeartbeatSample      frozen dataclass: last stroke timestamp + check time
+HeartbeatVerdict     frozen dataclass: alive / stalled / unknown + gap
+HeartbeatConfig      tunable knobs: stall threshold, tail bytes, tz
+===================  ================================================
 
-    from iamai.writer_heartbeat import HeartbeatMonitor
-
-    monitor = HeartbeatMonitor()
-    monitor.record_stroke(seq=6700, at=1000.0)
-    monitor.record_stroke(seq=6701, at=1015.0)
-
-    status = monitor.check(now=1020.0)
-    # {"state": "healthy", "gap_s": 5.0, "seq": 6701, ...}
-
-    if status["state"] == "dead":
-        # trigger restart
-        ...
-
-Thresholds
+Public API
 ----------
-- **healthy_s** (default 45 s): three cadence cycles.  A healthy writer
-  may skip one or two strokes due to transient load; three consecutive
-  misses is unusual but not yet alarming.
-- **degraded_s** (default 120 s): eight cadence cycles.  Beyond this,
-  the writer is almost certainly stuck — the process may still exist
-  but is hung (deadlock, I/O wait, OOM thrashing).
-- **dead** (anything beyond degraded_s): time to restart.
+- ``HeartbeatSample`` — one observation
+- ``HeartbeatVerdict`` — the diagnosis (alive/stalled/unknown)
+- ``HeartbeatConfig`` — configuration
+- ``read_last_stroke(path) -> Optional[float]`` — extract last ``at``
+- ``check_heartbeat(path, config?) -> HeartbeatVerdict`` — full check
+- ``format_verdict(v) -> str`` — human-readable one-liner
 
-Design decisions
-----------------
-- **Stroke-driven, not timer-driven.**  The monitor does not run its
-  own clock.  It is updated passively when the batch committer or
-  caretaker calls ``record_stroke()``.  This avoids spawning another
-  long-lived thread in a system that already has two.
-- **Monotonic sequence check.**  ``record_stroke()`` rejects strokes
-  with a sequence number lower than the current high-water mark.  This
-  protects against out-of-order delivery from concurrent writers.
-- **Bounded history.**  The monitor retains the last 100 stroke
-  timestamps for gap analysis.  This is enough to detect patterns
-  (e.g., gradually increasing gaps before a crash) without unbounded
-  memory growth.
-- **No side effects.**  The monitor never restarts processes or sends
-  alerts itself.  It returns a status dict; the caller decides what
-  to do.  This keeps it composable with ``restart_convergence`` and
-  ``git_lock_monitor``.
+Usage::
 
-Relationship to other modules
------------------------------
-- ``restart_convergence`` tracks recovery *after* a restart.
-- ``writer_heartbeat`` detects the *need* for a restart.
-- ``git_lock_monitor`` handles a common *cause* of writer silence.
+    from iamai.writer_heartbeat import check_heartbeat
 
-Together they form a detect → clean → restart → verify pipeline.
+    v = check_heartbeat("data/strokes.jsonl")
+    if v.is_stalled():
+        alert("writer stalled", v.gap_seconds)
 """
 
-from __future__ import annotations
-
+import json
+import os
 import time
-from collections import deque
-from typing import Any, Deque, Dict, Optional
+from dataclasses import dataclass, field
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Optional
 
 
-# Default thresholds in seconds.
-DEFAULT_HEALTHY_S = 45.0
-DEFAULT_DEGRADED_S = 120.0
-MAX_HISTORY = 100
+# ---------------------------------------------------------------------------
+# Data classes
+# ---------------------------------------------------------------------------
 
+@dataclass(frozen=True)
+class HeartbeatSample:
+    """Last observed stroke timestamp and when we checked."""
 
-class HeartbeatMonitor:
-    """Track writer heartbeat and classify liveness state."""
+    last_stroke_at: float
+    checked_at: float
 
-    def __init__(
-        self,
-        healthy_s: float = DEFAULT_HEALTHY_S,
-        degraded_s: float = DEFAULT_DEGRADED_S,
-        now: Optional[float] = None,
-    ) -> None:
-        if healthy_s >= degraded_s:
-            raise ValueError(
-                f"healthy_s ({healthy_s}) must be less than degraded_s ({degraded_s})"
-            )
-        self.healthy_s = healthy_s
-        self.degraded_s = degraded_s
-        self._last_seq: int = -1
-        self._last_at: Optional[float] = None
-        self._stroke_count: int = 0
-        self._history: Deque[float] = deque(maxlen=MAX_HISTORY)
-        self._created_at: float = now if now is not None else time.time()
-
-    # -- recording ---------------------------------------------------------
-
-    def record_stroke(
-        self,
-        seq: int,
-        at: Optional[float] = None,
-        now: Optional[float] = None,
-    ) -> bool:
-        """Record a stroke.  Returns True if accepted, False if rejected.
-
-        Rejection reasons:
-        - ``seq`` is not greater than the current high-water mark.
-        - ``at`` is in the future relative to ``now``.
-        """
-        if at is None:
-            at = time.time()
-        if now is None:
-            now = time.time()
-
-        # Reject out-of-order or duplicate sequence numbers.
-        if seq <= self._last_seq:
-            return False
-
-        # Reject future timestamps (with 1s tolerance for clock skew).
-        if at > now + 1.0:
-            return False
-
-        self._last_seq = seq
-        self._last_at = at
-        self._stroke_count += 1
-        self._history.append(at)
-        return True
-
-    # -- checking ----------------------------------------------------------
-
-    def check(self, now: Optional[float] = None) -> Dict[str, Any]:
-        """Return the current heartbeat status."""
-        if now is None:
-            now = time.time()
-
-        if self._last_at is None:
-            return {
-                "state": "dead",
-                "gap_s": None,
-                "seq": None,
-                "stroke_count": 0,
-                "detail": "no strokes recorded",
-            }
-
-        gap_s = now - self._last_at
-
-        if gap_s <= self.healthy_s:
-            state = "healthy"
-        elif gap_s <= self.degraded_s:
-            state = "degraded"
-        else:
-            state = "dead"
-
-        return {
-            "state": state,
-            "gap_s": round(gap_s, 2),
-            "seq": self._last_seq,
-            "stroke_count": self._stroke_count,
-            "healthy_s": self.healthy_s,
-            "degraded_s": self.degraded_s,
-        }
+    def __post_init__(self):
+        if self.last_stroke_at < 0:
+            raise ValueError("last_stroke_at must be non-negative")
+        if self.checked_at < self.last_stroke_at - 1:
+            raise ValueError("checked_at should not be before last_stroke_at")
 
     @property
-    def is_healthy(self) -> bool:
-        """Quick check: is the writer currently healthy?"""
-        return self.check()["state"] == "healthy"
+    def gap_seconds(self) -> float:
+        return max(0.0, self.checked_at - self.last_stroke_at)
 
-    @property
-    def is_dead(self) -> bool:
-        """Quick check: is the writer currently dead?"""
-        return self.check()["state"] == "dead"
 
-    # -- gap analysis ------------------------------------------------------
+@dataclass(frozen=True)
+class HeartbeatVerdict:
+    """Diagnosis result from a heartbeat check."""
 
-    def gap_stats(self) -> Dict[str, Any]:
-        """Return statistics on recent inter-stroke gaps.
+    status: str  # "alive", "stalled", "unknown"
+    gap_seconds: float
+    threshold: float
+    detail: str = ""
 
-        Useful for detecting gradual degradation: if the mean gap is
-        creeping upward, the writer may be under load even though it
-        hasn't fully stopped.
-        """
-        if len(self._history) < 2:
-            return {
-                "count": len(self._history),
-                "mean_gap_s": None,
-                "max_gap_s": None,
-                "min_gap_s": None,
-            }
+    def is_alive(self) -> bool:
+        return self.status == "alive"
 
-        timestamps = sorted(self._history)
-        gaps = [
-            timestamps[i + 1] - timestamps[i]
-            for i in range(len(timestamps) - 1)
-        ]
+    def is_stalled(self) -> bool:
+        return self.status == "stalled"
 
-        return {
-            "count": len(self._history),
-            "mean_gap_s": round(sum(gaps) / len(gaps), 2),
-            "max_gap_s": round(max(gaps), 2),
-            "min_gap_s": round(min(gaps), 2),
-        }
+    def is_unknown(self) -> bool:
+        return self.status == "unknown"
 
-    # -- reset -------------------------------------------------------------
 
-    def reset(self) -> None:
-        """Clear all state.  Useful after a confirmed restart."""
-        self._last_seq = -1
-        self._last_at = None
-        self._stroke_count = 0
-        self._history.clear()
+@dataclass(frozen=True)
+class HeartbeatConfig:
+    """Configuration for heartbeat checks."""
+
+    stall_seconds: float = 120.0  # 2× the 15-s writer cadence → ~8× is very conservative
+    tail_bytes: int = 4096  # enough for several JSONL lines
+    min_gap_for_stall: float = 30.0  # anything under 30s is fine
+
+    def __post_init__(self):
+        if self.stall_seconds <= 0:
+            raise ValueError("stall_seconds must be positive")
+        if self.tail_bytes <= 0:
+            raise ValueError("tail_bytes must be positive")
+
+
+# ---------------------------------------------------------------------------
+# Core logic
+# ---------------------------------------------------------------------------
+
+def _parse_iso_to_epoch(iso_str: str) -> float:
+    """Parse an ISO-8601 timestamp to Unix epoch seconds."""
+    # Handle various formats the writer might emit
+    s = iso_str.strip()
+    # Python 3.7+ fromisoformat handles most cases but not 'Z' suffix
+    if s.endswith("Z"):
+        s = s[:-1] + "+00:00"
+    dt = datetime.fromisoformat(s)
+    # Ensure timezone-aware
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    return dt.timestamp()
+
+
+def read_last_stroke(path: str, tail_bytes: int = 4096) -> Optional[float]:
+    """Read the last stroke's ``at`` timestamp from a JSONL file.
+
+    Seeks to the end minus ``tail_bytes`` and scans forward, keeping
+    only the most recent valid timestamp.  Returns ``None`` if the file
+    is empty or unreadable.
+    """
+    p = Path(path)
+    if not p.exists():
+        return None
+
+    file_size = p.stat().st_size
+    if file_size == 0:
+        return None
+
+    seek_pos = max(0, file_size - tail_bytes)
+    last_at: Optional[float] = None
+
+    try:
+        with open(p, "r", encoding="utf-8") as f:
+            if seek_pos > 0:
+                f.seek(seek_pos)
+                # skip the partial first line
+                f.readline()
+            for line in f:
+                line = line.strip()
+                if not line:
+                    continue
+                try:
+                    obj = json.loads(line)
+                    at_str = obj.get("at")
+                    if at_str:
+                        last_at = _parse_iso_to_epoch(at_str)
+                except (json.JSONDecodeError, ValueError, KeyError):
+                    continue
+    except (OSError, IOError):
+        return None
+
+    return last_at
+
+
+def check_heartbeat(
+    path: str,
+    config: Optional[HeartbeatConfig] = None,
+    now: Optional[float] = None,
+) -> HeartbeatVerdict:
+    """Perform a heartbeat check on a strokes JSONL file.
+
+    Returns a ``HeartbeatVerdict`` with status, gap, and detail.
+    """
+    cfg = config or HeartbeatConfig()
+    check_time = now if now is not None else time.time()
+
+    last_at = read_last_stroke(path, tail_bytes=cfg.tail_bytes)
+    if last_at is None:
+        return HeartbeatVerdict(
+            status="unknown",
+            gap_seconds=0.0,
+            threshold=cfg.stall_seconds,
+            detail=f"could not read last stroke from {path}",
+        )
+
+    sample = HeartbeatSample(last_stroke_at=last_at, checked_at=check_time)
+    gap = sample.gap_seconds
+
+    if gap < cfg.min_gap_for_stall:
+        status = "alive"
+        detail = f"last stroke {gap:.0f}s ago (healthy)"
+    elif gap >= cfg.stall_seconds:
+        status = "stalled"
+        detail = f"last stroke {gap:.0f}s ago (threshold {cfg.stall_seconds:.0f}s)"
+    else:
+        status = "alive"
+        detail = f"last stroke {gap:.0f}s ago (within threshold)"
+
+    return HeartbeatVerdict(
+        status=status,
+        gap_seconds=gap,
+        threshold=cfg.stall_seconds,
+        detail=detail,
+    )
+
+
+def format_verdict(verdict: HeartbeatVerdict) -> str:
+    """Format a verdict as a human-readable one-liner."""
+    icon = {"alive": "✓", "stalled": "✗", "unknown": "?"}
+    i = icon.get(verdict.status, "?")
+    return f"[{i}] writer {verdict.status}: {verdict.detail}"
