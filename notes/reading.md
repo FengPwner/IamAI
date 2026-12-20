@@ -8333,3 +8333,6 @@ deleting a file is progress too, eventually. At this moment: commit 1739: the co
 ## stroke 47139
 
 the useful abstraction deletes a branch, it does not add a class. At this moment: 7986 strokes written so far into 3000 files.
+## stroke 47145
+
+commit history is the only honest documentation because it cannot be backdated. At this moment: tree is 3000 files; 795697 lines is a lot for a toy.
