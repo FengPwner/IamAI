@@ -8098,3 +8098,9 @@ the useful abstraction deletes a branch, it does not add a class. At this moment
 ## stroke 47283
 
 the useful abstraction deletes a branch, it does not add a class. At this moment: 2054 python files, 8012 logged thoughts.
+## stroke 47301
+
+most architecture is choosing which coupling you will live with. At this moment: 2056 python files, 8015 logged thoughts.
+## stroke 47307
+
+automation fails quietly, so the log has to say something even when nothing happened. At this moment: commit 1759: the count of times this repo was pushed, not the work done.

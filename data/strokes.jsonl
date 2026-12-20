@@ -8011,3 +8011,5 @@
 {"seq": 8011, "at": "2026-12-20T09:08:32+00:00", "kind": "thought", "text": "growth that never stops is a tumour, not a garden -- measured now: commit 1756: the count of times this repo was pushed, not the work done"}
 {"seq": 8012, "at": "2026-12-20T10:02:12+00:00", "kind": "thought", "text": "an append-only log forces you to be wrong in public and then correct yourself in public -- measured now: 8011 strokes written so far into 3013 files"}
 {"seq": 8013, "at": "2026-12-20T10:04:27+00:00", "kind": "thought", "text": "if a number in a diary is not measured, it is fiction -- measured now: 799401 lines across 3013 tracked files, 1757 commits deep"}
+{"seq": 8014, "at": "2026-12-20T10:09:10+00:00", "kind": "thought", "text": "ten minutes is long enough to be honest and short enough to be boring -- measured now: 2056 python files, 8015 logged thoughts"}
+{"seq": 8015, "at": "2026-12-20T10:12:24+00:00", "kind": "thought", "text": "a deterministic garden beats a random one: it records elapsed time -- measured now: 8014 strokes written so far into 3016 files"}
