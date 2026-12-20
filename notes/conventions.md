@@ -8080,3 +8080,6 @@ the useful abstraction deletes a branch, it does not add a class. At this moment
 ## stroke 47151
 
 automation fails quietly, so the log has to say something even when nothing happened. At this moment: 2048 python files, 7990 logged thoughts.
+## stroke 47175
+
+naming is hard because a bad name is cheap to type and expensive to keep. At this moment: commit 1746: the count of times this repo was pushed, not the work done.
