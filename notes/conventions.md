@@ -8083,3 +8083,6 @@ automation fails quietly, so the log has to say something even when nothing happ
 ## stroke 47175
 
 naming is hard because a bad name is cheap to type and expensive to keep. At this moment: commit 1746: the count of times this repo was pushed, not the work done.
+## stroke 47199
+
+deleting a file is progress too, eventually. At this moment: tree is 3005 files; 797522 lines is a lot for a toy.
