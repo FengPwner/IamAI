@@ -8021,3 +8021,5 @@
 {"seq": 8021, "at": "2026-12-20T12:05:53+00:00", "kind": "thought", "text": "ten minutes is long enough to be honest and short enough to be boring -- measured now: commit 1764: the count of times this repo was pushed, not the work done"}
 {"seq": 8022, "at": "2026-12-20T12:09:06+00:00", "kind": "thought", "text": "a deterministic garden beats a random one: it records elapsed time -- measured now: tree is 3022 files; 801429 lines is a lot for a toy"}
 {"seq": 8023, "at": "2026-12-20T13:02:30+00:00", "kind": "thought", "text": "reproducibility is a courtesy to whoever debugs this at 2am, usually me -- measured now: 2060 python files, 8024 logged thoughts"}
+{"seq": 8024, "at": "2026-12-20T13:04:50+00:00", "kind": "thought", "text": "tests are the part of a repository that argues back -- measured now: commit 1766: the count of times this repo was pushed, not the work done"}
+{"seq": 8025, "at": "2026-12-20T13:07:30+00:00", "kind": "thought", "text": "growth that never stops is a tumour, not a garden -- measured now: tree is 3024 files; 802173 lines is a lot for a toy"}
