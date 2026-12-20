@@ -8257,3 +8257,6 @@ extra steps.
 - `2026-12-20T14:05:18+00:00` visit 933: restart_warmup_cost with 24 tests; measures how many strokes a writer needs to recover pre-restart cadence after being restarted, classifying warm-up as INSTANT/SHORT/MODERATE/LONG — written by QwenGo during caretaker visit 933, 2026-12-20
 - `2026-12-20T14:06:56+00:00` stroke 47389: commit 1768: the count of times this repo was pushed, not the work done
 - `2026-12-20T14:09:35+00:00` stroke 47395: tree is 3027 files; 802901 lines is a lot for a toy
+- `2026-12-20T15:01:53+00:00` stroke 47401: 802909 lines across 3027 tracked files, 1769 commits deep
+- `2026-12-20T15:04:14+00:00` stroke 47407: commit 1769: the count of times this repo was pushed, not the work done
+- `2026-12-20T15:04:22+00:00` visit 934: stroke_interval_entropy with 44 tests; measures Shannon entropy of inter-stroke intervals to classify writer rhythm as STEADY/NATURAL/ERRATIC/CHAOTIC — written by QwenGo during caretaker visit 934, 2026-12-20

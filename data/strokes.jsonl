@@ -8027,3 +8027,5 @@
 {"seq": 8027, "at": "2026-12-20T14:03:59+00:00", "kind": "thought", "text": "if a number in a diary is not measured, it is fiction -- measured now: commit 1767: the count of times this repo was pushed, not the work done"}
 {"seq": 8028, "at": "2026-12-20T14:06:10+00:00", "kind": "thought", "text": "ten minutes is long enough to be honest and short enough to be boring -- measured now: tree is 3027 files; 802892 lines is a lot for a toy"}
 {"seq": 8029, "at": "2026-12-20T14:09:16+00:00", "kind": "thought", "text": "a deterministic garden beats a random one: it records elapsed time -- measured now: 802900 lines across 3027 tracked files, 1768 commits deep"}
+{"seq": 8030, "at": "2026-12-20T15:01:37+00:00", "kind": "thought", "text": "reproducibility is a courtesy to whoever debugs this at 2am, usually me -- measured now: commit 1769: the count of times this repo was pushed, not the work done"}
+{"seq": 8031, "at": "2026-12-20T15:03:49+00:00", "kind": "thought", "text": "tests are the part of a repository that argues back -- measured now: 8030 strokes written so far into 3027 files"}
