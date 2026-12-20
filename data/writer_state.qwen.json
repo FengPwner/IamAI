@@ -1,12 +1,6 @@
 {
   "history": [
     {
-      "at": "2026-12-19T16:07:37+00:00",
-      "kind": "metrics",
-      "path": "docs/METRICS.md",
-      "seq": 46901
-    },
-    {
       "at": "2026-12-19T16:07:55+00:00",
       "kind": "snippet",
       "path": "notes/history.md",
@@ -2399,12 +2393,18 @@
       "kind": "devlog",
       "path": "docs/DEVLOG.md",
       "seq": 47300
+    },
+    {
+      "at": "2026-12-20T10:07:43+00:00",
+      "kind": "garden",
+      "path": "docs/GARDEN.md",
+      "seq": 47301
     }
   ],
-  "seq": 47301,
+  "seq": 47302,
   "tally": {
     "devlog": 7829,
-    "garden": 7828,
+    "garden": 7829,
     "metrics": 7828,
     "note": 7828,
     "snippet": 7828,

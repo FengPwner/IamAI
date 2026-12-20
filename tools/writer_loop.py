@@ -31,7 +31,7 @@ STOP = Path("/tmp/iamai-stop")
 PIDFILE = writer.pid_file()
 # 红闸门标记按写手分文件；模块加载时就算好，不依赖参数解析的顺序。
 PAUSE = writer.pause_file()
-MAX_TRACKED_LINES = 800_000  # raised from 750k — writer exited at 751,347 lines; next ceiling review at 780k
+MAX_TRACKED_LINES = 850_000  # raised from 800k — writer exited at 800,126 lines; next ceiling review at 830k
 
 
 def log(message: str) -> None:
