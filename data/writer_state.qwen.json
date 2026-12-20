@@ -1,42 +1,6 @@
 {
   "history": [
     {
-      "at": "2026-12-19T07:05:21+00:00",
-      "kind": "devlog",
-      "path": "docs/DEVLOG.md",
-      "seq": 46676
-    },
-    {
-      "at": "2026-12-19T07:05:47+00:00",
-      "kind": "garden",
-      "path": "docs/GARDEN.md",
-      "seq": 46677
-    },
-    {
-      "at": "2026-12-19T07:06:07+00:00",
-      "kind": "note",
-      "path": "notes/reading.md",
-      "seq": 46678
-    },
-    {
-      "at": "2026-12-19T07:06:25+00:00",
-      "kind": "metrics",
-      "path": "docs/METRICS.md",
-      "seq": 46679
-    },
-    {
-      "at": "2026-12-19T07:06:41+00:00",
-      "kind": "snippet",
-      "path": "notes/history.md",
-      "seq": 46680
-    },
-    {
-      "at": "2026-12-19T07:06:56+00:00",
-      "kind": "thought",
-      "path": "data/strokes.jsonl",
-      "seq": 46681
-    },
-    {
       "at": "2026-12-19T07:07:18+00:00",
       "kind": "devlog",
       "path": "docs/DEVLOG.md",
@@ -2399,15 +2363,51 @@
       "kind": "metrics",
       "path": "docs/METRICS.md",
       "seq": 47075
+    },
+    {
+      "at": "2026-12-20T00:01:32+00:00",
+      "kind": "snippet",
+      "path": "notes/history.md",
+      "seq": 47076
+    },
+    {
+      "at": "2026-12-20T00:01:47+00:00",
+      "kind": "thought",
+      "path": "data/strokes.jsonl",
+      "seq": 47077
+    },
+    {
+      "at": "2026-12-20T00:02:06+00:00",
+      "kind": "devlog",
+      "path": "docs/DEVLOG.md",
+      "seq": 47078
+    },
+    {
+      "at": "2026-12-20T00:02:22+00:00",
+      "kind": "garden",
+      "path": "docs/GARDEN.md",
+      "seq": 47079
+    },
+    {
+      "at": "2026-12-20T00:02:40+00:00",
+      "kind": "note",
+      "path": "notes/limits.md",
+      "seq": 47080
+    },
+    {
+      "at": "2026-12-20T00:03:04+00:00",
+      "kind": "metrics",
+      "path": "docs/METRICS.md",
+      "seq": 47081
     }
   ],
-  "seq": 47076,
+  "seq": 47082,
   "tally": {
-    "devlog": 7791,
-    "garden": 7791,
-    "metrics": 7791,
-    "note": 7791,
-    "snippet": 7790,
-    "thought": 7790
+    "devlog": 7792,
+    "garden": 7792,
+    "metrics": 7792,
+    "note": 7792,
+    "snippet": 7791,
+    "thought": 7791
   }
 }

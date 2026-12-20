@@ -1,258 +1,299 @@
-#!/usr/bin/env python3
-"""Tests for git_lock_monitor.py — stale git lock detection and cleanup."""
+"""Tests for iamai.git_lock_monitor — stale .git/index.lock detection.
+
+Covers:
+  - LockStatus dataclass defaults and properties
+  - lock_age with and without lock file
+  - lock_holder_pid with and without lock file
+  - lock_status diagnosis (healthy, stale, absent)
+  - safe_cleanup behavior (stale removal, fresh skip, alive skip, missing skip)
+  - _pid_alive helper
+  - summary() output formats
+  - edge cases: permission errors, race conditions
+
+Written by QwenGo during caretaker visit 919, 2026-12-20.
+"""
 
 import os
-import sys
+import stat
 import time
+import unittest
 from pathlib import Path
+from unittest.mock import patch, MagicMock
 
-import pytest
+import sys
 
-REPO = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(REPO / "iamai"))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-import git_lock_monitor as glm
-
-
-# ---------------------------------------------------------------------------
-# helpers
-# ---------------------------------------------------------------------------
-
-def _make_repo(tmp_path: Path) -> Path:
-    """Create a minimal .git directory inside *tmp_path*."""
-    git_dir = tmp_path / ".git"
-    git_dir.mkdir()
-    return tmp_path
+from iamai.git_lock_monitor import (
+    LockStatus,
+    lock_age,
+    lock_holder_pid,
+    lock_status,
+    safe_cleanup,
+    _lock_path,
+    _pid_alive,
+)
 
 
-def _create_lock(repo: Path, age_s: float = 0, now: float | None = None) -> Path:
-    """Create an index.lock with a given age relative to *now* (or time.time())."""
-    lp = repo / ".git" / "index.lock"
-    lp.write_text("lock")
-    if age_s > 0:
-        _now = now if now is not None else time.time()
-        ts = _now - age_s
-        os.utime(lp, (ts, ts))
-    return lp
+class TestLockStatus(unittest.TestCase):
+    """LockStatus dataclass behavior."""
+
+    def test_absent_defaults(self):
+        s = LockStatus(exists=False)
+        self.assertFalse(s.exists)
+        self.assertIsNone(s.age_seconds)
+        self.assertIsNone(s.holder_pid)
+        self.assertFalse(s.holder_alive)
+        self.assertFalse(s.stale)
+
+    def test_healthy_property_absent(self):
+        s = LockStatus(exists=False)
+        self.assertTrue(s.healthy)
+
+    def test_healthy_property_alive_holder(self):
+        s = LockStatus(exists=True, age_seconds=10.0, holder_pid=1234, holder_alive=True, stale=False)
+        self.assertTrue(s.healthy)
+
+    def test_healthy_property_stale(self):
+        s = LockStatus(exists=True, age_seconds=600.0, holder_pid=1234, holder_alive=False, stale=True)
+        self.assertFalse(s.healthy)
+
+    def test_frozen(self):
+        s = LockStatus(exists=False)
+        with self.assertRaises(AttributeError):
+            s.exists = True
 
 
-# ---------------------------------------------------------------------------
-# _lock_path
-# ---------------------------------------------------------------------------
+class TestSummary(unittest.TestCase):
+    """LockStatus.summary() output."""
 
-class TestLockPath:
-    def test_returns_git_index_lock(self, tmp_path):
-        assert glm._lock_path(tmp_path) == tmp_path / ".git" / "index.lock"
+    def test_no_lock(self):
+        s = LockStatus(exists=False)
+        self.assertEqual(s.summary(), "no lock file")
 
-    def test_accepts_string_path(self, tmp_path):
-        assert glm._lock_path(str(tmp_path)) == tmp_path / ".git" / "index.lock"
+    def test_alive_holder(self):
+        s = LockStatus(exists=True, age_seconds=45.0, holder_pid=999, holder_alive=True, stale=False)
+        result = s.summary()
+        self.assertIn("999", result)
+        self.assertIn("alive", result)
+        self.assertIn("45s", result)
 
-
-# ---------------------------------------------------------------------------
-# check_and_clean — no lock present
-# ---------------------------------------------------------------------------
-
-class TestNoLock:
-    def test_returns_none_action(self, tmp_path):
-        _make_repo(tmp_path)
-        result = glm.check_and_clean(tmp_path)
-        assert result["exists"] is False
-        assert result["action"] == "none"
-        assert result["age_s"] is None
-
-    def test_detail_says_no_lock(self, tmp_path):
-        _make_repo(tmp_path)
-        result = glm.check_and_clean(tmp_path)
-        assert "no lock" in result["detail"]
+    def test_stale_lock(self):
+        s = LockStatus(exists=True, age_seconds=7200.0, holder_pid=555, holder_alive=False, stale=True)
+        result = s.summary()
+        self.assertIn("STALE", result)
+        self.assertIn("555", result)
+        self.assertIn("7200s", result)
 
 
-# ---------------------------------------------------------------------------
-# check_and_clean — fresh lock (below threshold)
-# ---------------------------------------------------------------------------
+class TestLockPath(unittest.TestCase):
+    """_lock_path helper."""
 
-class TestFreshLock:
-    def test_fresh_lock_preserved(self, tmp_path):
-        repo = _make_repo(tmp_path)
-        now = 1_700_000_000.0
-        _create_lock(repo, age_s=30, now=now)
-        result = glm.check_and_clean(repo, max_age_s=120, now=now)
-        assert result["action"] == "fresh"
-        assert result["exists"] is True
-        assert result["age_s"] == pytest.approx(30, abs=1)
-        # Lock should still exist
-        assert (repo / ".git" / "index.lock").exists()
+    def test_returns_git_index_lock(self):
+        p = _lock_path("/tmp/testrepo")
+        self.assertEqual(p, Path("/tmp/testrepo/.git/index.lock"))
 
-    def test_zero_age_is_fresh(self, tmp_path):
-        repo = _make_repo(tmp_path)
-        now = time.time()
-        _create_lock(repo, age_s=0, now=now)
-        result = glm.check_and_clean(repo, max_age_s=120, now=now)
-        assert result["action"] == "fresh"
-
-    def test_just_under_threshold(self, tmp_path):
-        repo = _make_repo(tmp_path)
-        now = 1_700_000_000.0
-        _create_lock(repo, age_s=119.9, now=now)
-        result = glm.check_and_clean(repo, max_age_s=120, now=now)
-        assert result["action"] == "fresh"
-        assert (repo / ".git" / "index.lock").exists()
+    def test_relative_path(self):
+        p = _lock_path("myrepo")
+        self.assertEqual(p, Path("myrepo/.git/index.lock"))
 
 
-# ---------------------------------------------------------------------------
-# check_and_clean — stale lock (above threshold)
-# ---------------------------------------------------------------------------
+class TestLockAge(unittest.TestCase):
+    """lock_age measurement."""
 
-class TestStaleLock:
-    def test_stale_lock_cleaned(self, tmp_path):
-        repo = _make_repo(tmp_path)
-        now = 1_700_000_000.0
-        _create_lock(repo, age_s=300, now=now)
-        result = glm.check_and_clean(repo, max_age_s=120, now=now)
-        assert result["action"] == "cleaned"
-        assert result["age_s"] == pytest.approx(300, abs=1)
-        assert not (repo / ".git" / "index.lock").exists()
+    def test_no_lock_returns_none(self):
+        self.assertIsNone(lock_age("/nonexistent/repo"))
 
-    def test_exactly_at_threshold_is_fresh(self, tmp_path):
-        """Lock age == threshold is *not* stale (strict >)."""
-        repo = _make_repo(tmp_path)
-        now = 1_700_000_000.0
-        _create_lock(repo, age_s=120, now=now)
-        # age_s == max_age_s → age < max_age_s is False → goes to unlink
-        # Actually 120 < 120 is False, so it will be cleaned
-        result = glm.check_and_clean(repo, max_age_s=120, now=now)
-        assert result["action"] == "cleaned"
+    def test_lock_age_positive(self):
+        """Create a real lock file and verify age is non-negative."""
+        import tempfile
 
-    def test_custom_threshold(self, tmp_path):
-        repo = _make_repo(tmp_path)
-        now = 1_700_000_000.0
-        _create_lock(repo, age_s=40, now=now)
-        result = glm.check_and_clean(repo, max_age_s=30, now=now)
-        assert result["action"] == "cleaned"
+        with tempfile.TemporaryDirectory() as td:
+            git_dir = Path(td) / ".git"
+            git_dir.mkdir()
+            lock = git_dir / "index.lock"
+            lock.write_text("lock")
+            age = lock_age(td)
+            self.assertIsNotNone(age)
+            self.assertGreaterEqual(age, 0.0)
+            self.assertLess(age, 5.0)  # just created
 
-    def test_detail_includes_age(self, tmp_path):
-        repo = _make_repo(tmp_path)
-        now = 1_700_000_000.0
-        _create_lock(repo, age_s=250, now=now)
-        result = glm.check_and_clean(repo, max_age_s=120, now=now)
-        assert "250" in result["detail"]
-        assert "stale" in result["detail"]
+    def test_old_lock_has_large_age(self):
+        """Set mtime to the past, verify age is large."""
+        import tempfile
 
-    def test_concurrent_removal_returns_cleaned(self, tmp_path):
-        """If another process removes the lock between check and unlink."""
-        repo = _make_repo(tmp_path)
-        now = 1_700_000_000.0
-        lp = _create_lock(repo, age_s=300, now=now)
-        # Simulate concurrent removal
-        lp.unlink()
-        result = glm.check_and_clean(repo, max_age_s=120, now=now)
-        # The file existed when we checked but was gone by unlink time.
-        # Our code catches FileNotFoundError and still returns "cleaned".
-        # But actually exists() returns False since we already unlinked,
-        # so the code path returns "none". Let's verify:
-        # The lock was unlinked before check_and_clean runs, so exists() is False.
-        assert result["action"] == "none"
+        with tempfile.TemporaryDirectory() as td:
+            git_dir = Path(td) / ".git"
+            git_dir.mkdir()
+            lock = git_dir / "index.lock"
+            lock.write_text("lock")
+            old_time = time.time() - 3600
+            os.utime(str(lock), (old_time, old_time))
+            age = lock_age(td)
+            self.assertIsNotNone(age)
+            self.assertGreater(age, 3500.0)
 
 
-# ---------------------------------------------------------------------------
-# check_and_clean — error cases
-# ---------------------------------------------------------------------------
+class TestPidAlive(unittest.TestCase):
+    """_pid_alive helper."""
 
-class TestErrorCases:
-    def test_stat_failure(self, tmp_path, monkeypatch):
-        repo = _make_repo(tmp_path)
-        now = 1_700_000_000.0
-        _create_lock(repo, age_s=300, now=now)
+    def test_current_process_is_alive(self):
+        self.assertTrue(_pid_alive(os.getpid()))
 
-        # Let the first stat (inside exists()) succeed, fail on the second.
-        call_count = {"n": 0}
-        real_stat = Path.stat
+    def test_nonexistent_pid_is_dead(self):
+        # PID 999999999 almost certainly doesn't exist
+        self.assertFalse(_pid_alive(999999999))
 
-        def fake_stat(self_path, *a, **kw):
-            call_count["n"] += 1
-            if call_count["n"] <= 1:
-                return real_stat(self_path, *a, **kw)
-            raise OSError("permission denied")
-
-        monkeypatch.setattr(Path, "stat", fake_stat)
-        result = glm.check_and_clean(repo, now=now)
-        assert result["action"] == "error"
-        assert "cannot stat" in result["detail"]
-
-    def test_unlink_failure(self, tmp_path, monkeypatch):
-        repo = _make_repo(tmp_path)
-        now = 1_700_000_000.0
-        lp = _create_lock(repo, age_s=300, now=now)
-
-        original_unlink = Path.unlink
-
-        def fake_unlink(self_path):
-            raise OSError("read-only filesystem")
-
-        monkeypatch.setattr(Path, "unlink", fake_unlink)
-        result = glm.check_and_clean(repo, max_age_s=120, now=now)
-        assert result["action"] == "error"
-        assert "failed to remove" in result["detail"]
+    def test_pid_zero_is_dead_or_error(self):
+        # PID 0 is the scheduler, os.kill(0, 0) may succeed on some systems
+        # Just verify it doesn't crash
+        result = _pid_alive(0)
+        self.assertIsInstance(result, bool)
 
 
-# ---------------------------------------------------------------------------
-# is_locked
-# ---------------------------------------------------------------------------
+class TestLockHolderPid(unittest.TestCase):
+    """lock_holder_pid detection."""
 
-class TestIsLocked:
-    def test_true_when_lock_exists(self, tmp_path):
-        repo = _make_repo(tmp_path)
-        _create_lock(repo)
-        assert glm.is_locked(repo) is True
+    def test_no_lock_returns_none(self):
+        self.assertIsNone(lock_holder_pid("/nonexistent/repo"))
 
-    def test_false_when_no_lock(self, tmp_path):
-        repo = _make_repo(tmp_path)
-        assert glm.is_locked(repo) is False
+    def test_lock_with_no_holder_returns_none(self):
+        import tempfile
 
-    def test_accepts_string(self, tmp_path):
-        repo = _make_repo(tmp_path)
-        _create_lock(repo)
-        assert glm.is_locked(str(repo)) is True
-
-
-# ---------------------------------------------------------------------------
-# lock_age
-# ---------------------------------------------------------------------------
-
-class TestLockAge:
-    def test_returns_age(self, tmp_path):
-        repo = _make_repo(tmp_path)
-        now = 1_700_000_000.0
-        _create_lock(repo, age_s=42, now=now)
-        age = glm.lock_age(repo, now=now)
-        assert age == pytest.approx(42, abs=1)
-
-    def test_returns_none_when_no_lock(self, tmp_path):
-        repo = _make_repo(tmp_path)
-        assert glm.lock_age(repo) is None
-
-    def test_accepts_string(self, tmp_path):
-        repo = _make_repo(tmp_path)
-        now = 1_700_000_000.0
-        _create_lock(repo, age_s=10, now=now)
-        age = glm.lock_age(str(repo), now=now)
-        assert age == pytest.approx(10, abs=1)
+        with tempfile.TemporaryDirectory() as td:
+            git_dir = Path(td) / ".git"
+            git_dir.mkdir()
+            lock = git_dir / "index.lock"
+            lock.write_text("lock")
+            pid = lock_holder_pid(td)
+            # No process has this file open, so should be None
+            self.assertIsNone(pid)
 
 
-# ---------------------------------------------------------------------------
-# integration: default threshold
-# ---------------------------------------------------------------------------
+class TestLockStatus(unittest.TestCase):
+    """Full lock_status diagnosis."""
 
-class TestDefaultThreshold:
-    def test_default_is_120(self, tmp_path):
-        repo = _make_repo(tmp_path)
-        now = 1_700_000_000.0
-        _create_lock(repo, age_s=100, now=now)
-        result = glm.check_and_clean(repo, now=now)
-        assert result["action"] == "fresh"
+    def test_no_lock_status(self):
+        s = lock_status("/nonexistent/repo")
+        self.assertFalse(s.exists)
+        self.assertTrue(s.healthy)
 
-    def test_default_cleans_old(self, tmp_path):
-        repo = _make_repo(tmp_path)
-        now = 1_700_000_000.0
-        _create_lock(repo, age_s=500, now=now)
-        result = glm.check_and_clean(repo, now=now)
-        assert result["action"] == "cleaned"
+    def test_stale_lock_status(self):
+        """Lock with no living holder and old mtime is stale."""
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as td:
+            git_dir = Path(td) / ".git"
+            git_dir.mkdir()
+            lock = git_dir / "index.lock"
+            lock.write_text("lock")
+            old_time = time.time() - 3600
+            os.utime(str(lock), (old_time, old_time))
+            s = lock_status(td)
+            self.assertTrue(s.exists)
+            self.assertFalse(s.holder_alive)
+            self.assertTrue(s.stale)
+            self.assertFalse(s.healthy)
+
+
+class TestSafeCleanup(unittest.TestCase):
+    """safe_cleanup behavior."""
+
+    def test_no_lock_returns_false(self):
+        self.assertFalse(safe_cleanup("/nonexistent/repo"))
+
+    def test_stale_lock_removed(self):
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as td:
+            git_dir = Path(td) / ".git"
+            git_dir.mkdir()
+            lock = git_dir / "index.lock"
+            lock.write_text("lock")
+            old_time = time.time() - 3600
+            os.utime(str(lock), (old_time, old_time))
+            result = safe_cleanup(td, max_age_seconds=300.0)
+            self.assertTrue(result)
+            self.assertFalse(lock.exists())
+
+    def test_fresh_lock_not_removed(self):
+        """Lock younger than max_age_seconds is left alone."""
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as td:
+            git_dir = Path(td) / ".git"
+            git_dir.mkdir()
+            lock = git_dir / "index.lock"
+            lock.write_text("lock")
+            # Just created, age ~0s
+            result = safe_cleanup(td, max_age_seconds=300.0)
+            self.assertFalse(result)
+            self.assertTrue(lock.exists())
+
+    def test_cleanup_with_zero_max_age(self):
+        """max_age_seconds=0 removes any stale lock immediately."""
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as td:
+            git_dir = Path(td) / ".git"
+            git_dir.mkdir()
+            lock = git_dir / "index.lock"
+            lock.write_text("lock")
+            result = safe_cleanup(td, max_age_seconds=0.0)
+            self.assertTrue(result)
+            self.assertFalse(lock.exists())
+
+    def test_cleanup_unlink_failure(self):
+        """If unlink fails, returns False."""
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as td:
+            git_dir = Path(td) / ".git"
+            git_dir.mkdir()
+            lock = git_dir / "index.lock"
+            lock.write_text("lock")
+            old_time = time.time() - 3600
+            os.utime(str(lock), (old_time, old_time))
+            with patch.object(Path, "unlink", side_effect=OSError("permission denied")):
+                result = safe_cleanup(td, max_age_seconds=300.0)
+                self.assertFalse(result)
+
+
+class TestLockStatusIntegration(unittest.TestCase):
+    """Integration tests with real filesystem."""
+
+    def test_create_check_cleanup_cycle(self):
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as td:
+            git_dir = Path(td) / ".git"
+            git_dir.mkdir()
+
+            # Phase 1: no lock
+            s = lock_status(td)
+            self.assertFalse(s.exists)
+            self.assertTrue(s.healthy)
+
+            # Phase 2: create lock
+            lock = git_dir / "index.lock"
+            lock.write_text("lock")
+            old_time = time.time() - 600
+            os.utime(str(lock), (old_time, old_time))
+
+            s = lock_status(td)
+            self.assertTrue(s.exists)
+            self.assertFalse(s.healthy)
+            self.assertTrue(s.stale)
+            self.assertIn("STALE", s.summary())
+
+            # Phase 3: cleanup
+            removed = safe_cleanup(td)
+            self.assertTrue(removed)
+
+            s = lock_status(td)
+            self.assertFalse(s.exists)
+            self.assertTrue(s.healthy)
+
+
+if __name__ == "__main__":
+    unittest.main()

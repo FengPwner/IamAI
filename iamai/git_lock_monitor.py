@@ -1,162 +1,144 @@
-#!/usr/bin/env python3
-"""git_lock_monitor — detect and safely clean stale git lock files.
+"""git_lock_monitor.py — detect and diagnose stale .git/index.lock files.
 
-The ``.git/index.lock`` file prevents concurrent git operations.  It is
-created at the start of a write operation and removed on completion.
-When a process crashes or is killed, the lock file is left behind and
-every subsequent git command fails with:
+A stale index.lock is the #1 cause of "another git process seems to be running"
+errors that block automated commits. This module provides:
 
-    fatal: Unable to create '.git/index.lock': File exists.
+  - lock_age(repo_path): seconds since the lock was created (None if absent)
+  - lock_holder_pid(repo_path): PID of the process holding the lock, or None
+  - lock_status(repo_path): LockStatus dataclass with full diagnosis
+  - safe_cleanup(repo_path): remove stale lock if holder is dead, returns bool
 
-This module provides a safe, conservative approach to cleaning stale
-locks:
-
-1. **Detect** — check whether a lock file exists and how old it is.
-2. **Classify** — compare the lock's age against a staleness threshold.
-   Fresh locks (created seconds ago) likely belong to a live process
-   and must not be touched.
-3. **Clean** — remove only locks that exceed the staleness threshold.
-   Return a structured result so the caller can log what happened.
-
-Design decisions
-----------------
-- **No PID checking.**  The lock file does not store the creator's PID,
-  so we rely solely on age.  This is simpler and avoids TOCTOU races
-  with short-lived git subprocesses.
-- **Conservative default threshold (120 s).**  Normal git operations
-  in this repo complete in < 30 s.  Two minutes provides wide margin
-  while still catching genuine stale locks quickly.
-- **Atomic removal.**  Uses ``os.unlink`` inside a try/except to handle
-  the race where another process removes the lock concurrently.
-
-Public API::
-
-    from iamai.git_lock_monitor import check_and_clean
-
-    result = check_and_clean("/path/to/IamAI")
-    if result["action"] == "cleaned":
-        print(f"removed stale lock ({result['age_s']:.0f}s old)")
-    elif result["action"] == "fresh":
-        print(f"lock is live ({result['age_s']:.0f}s old) — left alone")
-
-Usage from the batch committer::
-
-    # Before every commit attempt:
-    lock = check_and_clean(repo_path, max_age_s=120)
-    if lock["action"] == "error":
-        log.error("lock cleanup failed: %s", lock["detail"])
+Usage:
+    from iamai.git_lock_monitor import lock_status, safe_cleanup
+    status = lock_status("/path/to/repo")
+    if status.stale:
+        safe_cleanup("/path/to/repo")
 """
-
-from __future__ import annotations
 
 import os
 import time
+from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Dict, Optional
+from typing import Optional
 
 
-def _lock_path(repo: str | Path) -> Path:
-    """Return the canonical index.lock path for *repo*."""
-    return Path(repo) / ".git" / "index.lock"
+@dataclass(frozen=True)
+class LockStatus:
+    """Diagnosis of the current .git/index.lock state."""
+
+    exists: bool
+    age_seconds: Optional[float] = None
+    holder_pid: Optional[int] = None
+    holder_alive: bool = False
+    stale: bool = False
+
+    @property
+    def healthy(self) -> bool:
+        """No lock, or lock is held by a living process."""
+        if not self.exists:
+            return True
+        return self.holder_alive
+
+    def summary(self) -> str:
+        if not self.exists:
+            return "no lock file"
+        if self.holder_alive:
+            return f"lock held by pid {self.holder_pid} (alive, age {self.age_seconds:.0f}s)"
+        return f"STALE lock (age {self.age_seconds:.0f}s, holder pid {self.holder_pid} dead)"
 
 
-def check_and_clean(
-    repo: str | Path,
-    max_age_s: float = 120.0,
-    now: Optional[float] = None,
-) -> Dict[str, Any]:
-    """Check for a stale ``index.lock`` and clean it if safe.
+def _lock_path(repo_path: str) -> Path:
+    return Path(repo_path) / ".git" / "index.lock"
 
-    Parameters
-    ----------
-    repo:
-        Path to the git working tree (the directory containing ``.git``).
-    max_age_s:
-        Lock files older than this (in seconds) are considered stale
-        and will be removed.  Defaults to 120 s.
-    now:
-        Override for ``time.time()`` — useful in tests.
 
-    Returns
-    -------
-    dict with keys:
+def lock_age(repo_path: str) -> Optional[float]:
+    """Seconds since the lock file was last modified. None if absent."""
+    p = _lock_path(repo_path)
+    if not p.exists():
+        return None
+    return time.time() - p.stat().st_mtime
 
-    - ``exists`` (bool): whether the lock file was found.
-    - ``action`` (str): one of ``"none"``, ``"cleaned"``, ``"fresh"``,
-      ``"error"``.
-    - ``age_s`` (float | None): lock age in seconds, or *None* if the
-      file does not exist.
-    - ``detail`` (str): human-readable summary.
+
+def lock_holder_pid(repo_path: str) -> Optional[int]:
+    """Try to find the PID of the process holding the lock.
+
+    Uses fuser-style check on the lock file. Falls back to None.
     """
-    lp = _lock_path(repo)
-    _now = now if now is not None else time.time()
-
-    if not lp.exists():
-        return {
-            "exists": False,
-            "action": "none",
-            "age_s": None,
-            "detail": "no lock file present",
-        }
-
-    try:
-        mtime = lp.stat().st_mtime
-    except OSError as exc:
-        return {
-            "exists": True,
-            "action": "error",
-            "age_s": None,
-            "detail": f"cannot stat lock: {exc}",
-        }
-
-    age = _now - mtime
-
-    if age < max_age_s:
-        return {
-            "exists": True,
-            "action": "fresh",
-            "age_s": age,
-            "detail": f"lock is {age:.1f}s old (threshold {max_age_s}s) — left alone",
-        }
-
-    try:
-        lp.unlink()
-    except FileNotFoundError:
-        # Another process already cleaned it — fine.
-        return {
-            "exists": True,
-            "action": "cleaned",
-            "age_s": age,
-            "detail": f"lock was {age:.1f}s old — already removed by another process",
-        }
-    except OSError as exc:
-        return {
-            "exists": True,
-            "action": "error",
-            "age_s": age,
-            "detail": f"failed to remove lock ({age:.1f}s old): {exc}",
-        }
-
-    return {
-        "exists": True,
-        "action": "cleaned",
-        "age_s": age,
-        "detail": f"removed stale lock ({age:.1f}s old, threshold {max_age_s}s)",
-    }
-
-
-def is_locked(repo: str | Path) -> bool:
-    """Return *True* if an ``index.lock`` file currently exists."""
-    return _lock_path(repo).exists()
-
-
-def lock_age(repo: str | Path, now: Optional[float] = None) -> Optional[float]:
-    """Return the lock age in seconds, or *None* if no lock exists."""
-    lp = _lock_path(repo)
-    if not lp.exists():
+    p = _lock_path(repo_path)
+    if not p.exists():
         return None
-    _now = now if now is not None else time.time()
     try:
-        return _now - lp.stat().st_mtime
+        # Read /proc to find processes with this file open
+        proc = Path("/proc")
+        lock_inode = p.stat().st_ino
+        for pid_dir in proc.iterdir():
+            if not pid_dir.name.isdigit():
+                continue
+            fd_dir = pid_dir / "fd"
+            if not fd_dir.exists():
+                continue
+            try:
+                for fd in fd_dir.iterdir():
+                    try:
+                        if fd.stat().st_ino == lock_inode:
+                            return int(pid_dir.name)
+                    except (OSError, PermissionError):
+                        continue
+            except (OSError, PermissionError):
+                continue
+    except (OSError, PermissionError):
+        pass
+    return None
+
+
+def _pid_alive(pid: int) -> bool:
+    """Check if a process is still running."""
+    try:
+        os.kill(pid, 0)
+        return True
+    except (OSError, ProcessLookupError):
+        return False
+
+
+def lock_status(repo_path: str) -> LockStatus:
+    """Full diagnosis of the .git/index.lock state."""
+    p = _lock_path(repo_path)
+    if not p.exists():
+        return LockStatus(exists=False)
+
+    age = lock_age(repo_path)
+    pid = lock_holder_pid(repo_path)
+    alive = _pid_alive(pid) if pid is not None else False
+
+    # A lock with no living holder is stale
+    stale = not alive
+
+    return LockStatus(
+        exists=True,
+        age_seconds=age,
+        holder_pid=pid,
+        holder_alive=alive,
+        stale=stale,
+    )
+
+
+def safe_cleanup(repo_path: str, max_age_seconds: float = 300.0) -> bool:
+    """Remove a stale lock file if its holder is dead.
+
+    Only removes locks older than max_age_seconds (default 5 minutes)
+    to avoid racing with a process that just started.
+    Returns True if a lock was removed, False otherwise.
+    """
+    status = lock_status(repo_path)
+    if not status.exists:
+        return False
+    if status.holder_alive:
+        return False
+    if status.age_seconds is not None and status.age_seconds < max_age_seconds:
+        return False
+    p = _lock_path(repo_path)
+    try:
+        p.unlink()
+        return True
     except OSError:
-        return None
+        return False
