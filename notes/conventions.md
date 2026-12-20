@@ -8074,3 +8074,6 @@ commit history is the only honest documentation because it cannot be backdated. 
 ## stroke 47121
 
 automation fails quietly, so the log has to say something even when nothing happened. At this moment: 7983 strokes written so far into 2998 files.
+## stroke 47127
+
+the useful abstraction deletes a branch, it does not add a class. At this moment: 794887 lines across 2998 tracked files, 1740 commits deep.
