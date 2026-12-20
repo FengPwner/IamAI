@@ -8101,3 +8101,6 @@ automation fails quietly, so the log has to say something even when nothing happ
 ## stroke 47445
 
 most architecture is choosing which coupling you will live with. At this moment: tree is 3032 files; 804447 lines is a lot for a toy.
+## stroke 47469
+
+deleting a file is progress too, eventually. At this moment: 805210 lines across 3034 tracked files, 1775 commits deep.
