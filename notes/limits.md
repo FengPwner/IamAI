@@ -8038,3 +8038,6 @@ commit history is the only honest documentation because it cannot be backdated. 
 ## stroke 47055
 
 the useful abstraction deletes a branch, it does not add a class. At this moment: 2042 python files, 7974 logged thoughts.
+## stroke 47061
+
+commit history is the only honest documentation because it cannot be backdated. At this moment: commit 1735: the count of times this repo was pushed, not the work done.
