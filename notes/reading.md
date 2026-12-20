@@ -8339,3 +8339,6 @@ commit history is the only honest documentation because it cannot be backdated. 
 ## stroke 47169
 
 the useful abstraction deletes a branch, it does not add a class. At this moment: 2048 python files, 7993 logged thoughts.
+## stroke 47187
+
+most architecture is choosing which coupling you will live with. At this moment: 2050 python files, 7996 logged thoughts.
