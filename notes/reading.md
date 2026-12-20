@@ -8348,3 +8348,9 @@ automation fails quietly, so the log has to say something even when nothing happ
 ## stroke 47223
 
 automation fails quietly, so the log has to say something even when nothing happened. At this moment: 798247 lines across 3008 tracked files, 1750 commits deep.
+## stroke 47241
+
+deleting a file is progress too, eventually. At this moment: 799138 lines across 3011 tracked files, 1752 commits deep.
+## stroke 47247
+
+naming is hard because a bad name is cheap to type and expensive to keep. At this moment: 2054 python files, 8006 logged thoughts.
