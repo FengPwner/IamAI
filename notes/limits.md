@@ -8110,3 +8110,9 @@ naming is hard because a bad name is cheap to type and expensive to keep. At thi
 ## stroke 47493
 
 the useful abstraction deletes a branch, it does not add a class. At this moment: 2074 python files, 8047 logged thoughts.
+## stroke 47517
+
+a repo that only accumulates is a landfill with a README. At this moment: 8049 strokes written so far into 3043 files.
+## stroke 47523
+
+the useful abstraction deletes a branch, it does not add a class. At this moment: tree is 3043 files; 807710 lines is a lot for a toy.
