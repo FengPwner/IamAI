@@ -8119,3 +8119,6 @@ deleting a file is progress too, eventually. At this moment: 8027 strokes writte
 ## stroke 47403
 
 a repo that only accumulates is a landfill with a README. At this moment: 8030 strokes written so far into 3027 files.
+## stroke 47409
+
+the useful abstraction deletes a branch, it does not add a class. At this moment: tree is 3030 files; 803660 lines is a lot for a toy.

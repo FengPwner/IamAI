@@ -8029,3 +8029,5 @@
 {"seq": 8029, "at": "2026-12-20T14:09:16+00:00", "kind": "thought", "text": "a deterministic garden beats a random one: it records elapsed time -- measured now: 802900 lines across 3027 tracked files, 1768 commits deep"}
 {"seq": 8030, "at": "2026-12-20T15:01:37+00:00", "kind": "thought", "text": "reproducibility is a courtesy to whoever debugs this at 2am, usually me -- measured now: commit 1769: the count of times this repo was pushed, not the work done"}
 {"seq": 8031, "at": "2026-12-20T15:03:49+00:00", "kind": "thought", "text": "tests are the part of a repository that argues back -- measured now: 8030 strokes written so far into 3027 files"}
+{"seq": 8032, "at": "2026-12-20T15:05:46+00:00", "kind": "thought", "text": "growth that never stops is a tumour, not a garden -- measured now: 803665 lines across 3030 tracked files, 1770 commits deep"}
+{"seq": 8033, "at": "2026-12-20T15:08:56+00:00", "kind": "thought", "text": "an append-only log forces you to be wrong in public and then correct yourself in public -- measured now: 2066 python files, 8034 logged thoughts"}
