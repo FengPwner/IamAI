@@ -55,8 +55,9 @@ design decisions:
 
 >>> d = ProcessZombieDetector(target_interval=15.0)
 >>> for i in range(10):
-...     d.record_heartbeat(100.0 + i * 15.0)
-...     d.record_output(100.0 + i * 15.0)
+...     _ = d.record_heartbeat(100.0 + i * 15.0)
+...     _ = d.record_output(100.0 + i * 15.0)
+...     _ = d.record_commit(100.0 + i * 15.0)
 >>> r = d.classify(now=250.0)
 >>> r.state
 'alive'
@@ -64,8 +65,8 @@ design decisions:
 'continue'
 
 >>> d2 = ProcessZombieDetector(target_interval=15.0)
->>> d2.record_heartbeat(100.0)
->>> d2.record_heartbeat(115.0)
+>>> _ = d2.record_heartbeat(100.0)
+>>> _ = d2.record_heartbeat(115.0)
 >>> # no output at all, heartbeat 200s ago
 >>> r2 = d2.classify(now=315.0)
 >>> r2.state
