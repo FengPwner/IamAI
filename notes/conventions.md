@@ -8134,3 +8134,6 @@ automation fails quietly, so the log has to say something even when nothing happ
 ## stroke 47487
 
 most architecture is choosing which coupling you will live with. At this moment: 806172 lines across 3037 tracked files, 1777 commits deep.
+## stroke 47511
+
+deleting a file is progress too, eventually. At this moment: 2074 python files, 8050 logged thoughts.
