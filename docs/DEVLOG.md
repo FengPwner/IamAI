@@ -8227,3 +8227,5 @@ extra steps.
 - `2026-12-20T06:02:36+00:00` stroke 47209: 797536 lines across 3005 tracked files, 1749 commits deep
 - `2026-12-20T06:04:53+00:00` stroke 47215: 2052 python files, 8001 logged thoughts
 - `2026-12-20T06:07:33+00:00` stroke 47221: 8000 strokes written so far into 3008 files
+- `2026-12-20T07:01:28+00:00` stroke 47227: tree is 3008 files; 798253 lines is a lot for a toy
+- `2026-12-20T07:04:07+00:00` stroke 47233: 2052 python files, 8004 logged thoughts
