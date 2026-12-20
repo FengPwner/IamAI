@@ -8023,3 +8023,5 @@
 {"seq": 8023, "at": "2026-12-20T13:02:30+00:00", "kind": "thought", "text": "reproducibility is a courtesy to whoever debugs this at 2am, usually me -- measured now: 2060 python files, 8024 logged thoughts"}
 {"seq": 8024, "at": "2026-12-20T13:04:50+00:00", "kind": "thought", "text": "tests are the part of a repository that argues back -- measured now: commit 1766: the count of times this repo was pushed, not the work done"}
 {"seq": 8025, "at": "2026-12-20T13:07:30+00:00", "kind": "thought", "text": "growth that never stops is a tumour, not a garden -- measured now: tree is 3024 files; 802173 lines is a lot for a toy"}
+{"seq": 8026, "at": "2026-12-20T14:01:50+00:00", "kind": "thought", "text": "an append-only log forces you to be wrong in public and then correct yourself in public -- measured now: 802181 lines across 3024 tracked files, 1767 commits deep"}
+{"seq": 8027, "at": "2026-12-20T14:03:59+00:00", "kind": "thought", "text": "if a number in a diary is not measured, it is fiction -- measured now: commit 1767: the count of times this repo was pushed, not the work done"}
