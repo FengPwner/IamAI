@@ -8116,3 +8116,6 @@ a repo that only accumulates is a landfill with a README. At this moment: 8049 s
 ## stroke 47523
 
 the useful abstraction deletes a branch, it does not add a class. At this moment: tree is 3043 files; 807710 lines is a lot for a toy.
+## stroke 47547
+
+automation fails quietly, so the log has to say something even when nothing happened. At this moment: 808417 lines across 3045 tracked files, 1783 commits deep.

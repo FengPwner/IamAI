@@ -8137,3 +8137,6 @@ most architecture is choosing which coupling you will live with. At this moment:
 ## stroke 47511
 
 deleting a file is progress too, eventually. At this moment: 2074 python files, 8050 logged thoughts.
+## stroke 47541
+
+deleting a file is progress too, eventually. At this moment: tree is 3045 files; 808409 lines is a lot for a toy.

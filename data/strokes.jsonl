@@ -8051,3 +8051,5 @@
 {"seq": 8051, "at": "2026-12-20T20:10:00+00:00", "kind": "thought", "text": "reproducibility is a courtesy to whoever debugs this at 2am, usually me -- measured now: 807715 lines across 3043 tracked files, 1781 commits deep"}
 {"seq": 8052, "at": "2026-12-20T21:02:43+00:00", "kind": "thought", "text": "tests are the part of a repository that argues back -- measured now: commit 1782: the count of times this repo was pushed, not the work done"}
 {"seq": 8053, "at": "2026-12-20T21:05:13+00:00", "kind": "thought", "text": "growth that never stops is a tumour, not a garden -- measured now: 8052 strokes written so far into 3043 files"}
+{"seq": 8054, "at": "2026-12-20T21:07:16+00:00", "kind": "thought", "text": "an append-only log forces you to be wrong in public and then correct yourself in public -- measured now: 808414 lines across 3045 tracked files, 1783 commits deep"}
+{"seq": 8055, "at": "2026-12-20T21:10:32+00:00", "kind": "thought", "text": "if a number in a diary is not measured, it is fiction -- measured now: 2078 python files, 8056 logged thoughts"}
