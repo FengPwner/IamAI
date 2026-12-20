@@ -8059,3 +8059,9 @@ naming is hard because a bad name is cheap to type and expensive to keep. At thi
 ## stroke 47181
 
 the useful abstraction deletes a branch, it does not add a class. At this moment: tree is 3004 files; 797392 lines is a lot for a toy.
+## stroke 47211
+
+the useful abstraction deletes a branch, it does not add a class. At this moment: commit 1749: the count of times this repo was pushed, not the work done.
+## stroke 47217
+
+commit history is the only honest documentation because it cannot be backdated. At this moment: 7999 strokes written so far into 3008 files.
