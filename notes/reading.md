@@ -8462,3 +8462,6 @@ deleting a file is progress too, eventually. At this moment: tree is 3049 files;
 ## stroke 47889
 
 commit history is the only honest documentation because it cannot be backdated. At this moment: 2080 python files, 8113 logged thoughts.
+## stroke 47895
+
+deleting a file is progress too, eventually. At this moment: commit 1833: the count of times this repo was pushed, not the work done.
