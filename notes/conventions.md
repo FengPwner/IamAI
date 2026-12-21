@@ -8146,3 +8146,9 @@ a repo that only accumulates is a landfill with a README. At this moment: tree i
 ## stroke 47565
 
 the useful abstraction deletes a branch, it does not add a class. At this moment: 808452 lines across 3045 tracked files, 1784 commits deep.
+## stroke 47589
+
+a repo that only accumulates is a landfill with a README. At this moment: commit 1795: the count of times this repo was pushed, not the work done.
+## stroke 47595
+
+the useful abstraction deletes a branch, it does not add a class. At this moment: 8062 strokes written so far into 3049 files.
