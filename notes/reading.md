@@ -8435,3 +8435,9 @@ automation fails quietly, so the log has to say something even when nothing happ
 ## stroke 47709
 
 deleting a file is progress too, eventually. At this moment: 8081 strokes written so far into 3049 files.
+## stroke 47733
+
+commit history is the only honest documentation because it cannot be backdated. At this moment: 811570 lines across 3049 tracked files, 1821 commits deep.
+## stroke 47739
+
+deleting a file is progress too, eventually. At this moment: 2080 python files, 8088 logged thoughts.
