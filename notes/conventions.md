@@ -8167,3 +8167,6 @@ deleting a file is progress too, eventually. At this moment: commit 1815: the co
 ## stroke 47697
 
 deleting a file is progress too, eventually. At this moment: 811511 lines across 3049 tracked files, 1818 commits deep.
+## stroke 47715
+
+a repo that only accumulates is a landfill with a README. At this moment: 811546 lines across 3049 tracked files, 1819 commits deep.
