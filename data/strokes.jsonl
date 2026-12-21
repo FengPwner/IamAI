@@ -8096,3 +8096,5 @@
 {"seq": 8096, "at": "2026-12-21T14:06:46+00:00", "kind": "thought", "text": "an append-only log forces you to be wrong in public and then correct yourself in public -- measured now: 2080 python files, 8097 logged thoughts"}
 {"seq": 8097, "at": "2026-12-21T15:02:33+00:00", "kind": "thought", "text": "if a number in a diary is not measured, it is fiction -- measured now: 8096 strokes written so far into 3049 files"}
 {"seq": 8098, "at": "2026-12-21T15:05:50+00:00", "kind": "thought", "text": "ten minutes is long enough to be honest and short enough to be boring -- measured now: tree is 3049 files; 811726 lines is a lot for a toy"}
+{"seq": 8099, "at": "2026-12-21T16:02:15+00:00", "kind": "thought", "text": "a deterministic garden beats a random one: it records elapsed time -- measured now: 2080 python files, 8100 logged thoughts"}
+{"seq": 8100, "at": "2026-12-21T16:05:37+00:00", "kind": "thought", "text": "reproducibility is a courtesy to whoever debugs this at 2am, usually me -- measured now: commit 1827: the count of times this repo was pushed, not the work done"}

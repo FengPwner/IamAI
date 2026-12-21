@@ -8185,3 +8185,6 @@ most architecture is choosing which coupling you will live with. At this moment:
 ## stroke 47799
 
 most architecture is choosing which coupling you will live with. At this moment: commit 1826: the count of times this repo was pushed, not the work done.
+## stroke 47823
+
+deleting a file is progress too, eventually. At this moment: 8100 strokes written so far into 3049 files.
