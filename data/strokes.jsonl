@@ -8077,3 +8077,5 @@
 {"seq": 8077, "at": "2026-12-21T05:07:32+00:00", "kind": "thought", "text": "ten minutes is long enough to be honest and short enough to be boring -- measured now: 2080 python files, 8078 logged thoughts"}
 {"seq": 8078, "at": "2026-12-21T06:03:29+00:00", "kind": "thought", "text": "a deterministic garden beats a random one: it records elapsed time -- measured now: 8077 strokes written so far into 3049 files"}
 {"seq": 8079, "at": "2026-12-21T06:06:52+00:00", "kind": "thought", "text": "reproducibility is a courtesy to whoever debugs this at 2am, usually me -- measured now: tree is 3049 files; 811497 lines is a lot for a toy"}
+{"seq": 8080, "at": "2026-12-21T07:02:42+00:00", "kind": "thought", "text": "tests are the part of a repository that argues back -- measured now: 2080 python files, 8081 logged thoughts"}
+{"seq": 8081, "at": "2026-12-21T07:06:23+00:00", "kind": "thought", "text": "growth that never stops is a tumour, not a garden -- measured now: commit 1818: the count of times this repo was pushed, not the work done"}
