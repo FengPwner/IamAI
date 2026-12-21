@@ -8414,3 +8414,6 @@ the useful abstraction deletes a branch, it does not add a class. At this moment
 ## stroke 47607
 
 the useful abstraction deletes a branch, it does not add a class. At this moment: 2080 python files, 8066 logged thoughts.
+## stroke 47631
+
+a repo that only accumulates is a landfill with a README. At this moment: 8068 strokes written so far into 3049 files.
