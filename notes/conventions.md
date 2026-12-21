@@ -8170,3 +8170,6 @@ deleting a file is progress too, eventually. At this moment: 811511 lines across
 ## stroke 47715
 
 a repo that only accumulates is a landfill with a README. At this moment: 811546 lines across 3049 tracked files, 1819 commits deep.
+## stroke 47721
+
+the useful abstraction deletes a branch, it does not add a class. At this moment: 2080 python files, 8085 logged thoughts.
