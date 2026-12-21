@@ -8441,3 +8441,6 @@ commit history is the only honest documentation because it cannot be backdated. 
 ## stroke 47739
 
 deleting a file is progress too, eventually. At this moment: 2080 python files, 8088 logged thoughts.
+## stroke 47763
+
+the useful abstraction deletes a branch, it does not add a class. At this moment: commit 1823: the count of times this repo was pushed, not the work done.
