@@ -8227,3 +8227,6 @@ a repo that only accumulates is a landfill with a README. At this moment: commit
 ## stroke 48171
 
 a repo that only accumulates is a landfill with a README. At this moment: 814832 lines across 3050 tracked files, 1855 commits deep.
+## stroke 48195
+
+most architecture is choosing which coupling you will live with. At this moment: 2080 python files, 8164 logged thoughts.
