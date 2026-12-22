@@ -37663,3 +37663,5 @@ round 47972  bloom 100.0%  plants  146/384
 ```
 
 - stroke 47978: round 47978  bloom 100.0%  plants  146/384, bloom 100.0%
+- stroke 47978: round 47978  bloom 100.0%  plants  146/384, bloom 100.0%
+- stroke 47984: round 47984  bloom 100.0%  plants  146/384, bloom 100.0%
