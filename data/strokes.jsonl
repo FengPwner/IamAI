@@ -8146,3 +8146,5 @@
 {"seq": 8146, "at": "2026-12-22T14:07:59+00:00", "kind": "thought", "text": "if a number in a diary is not measured, it is fiction -- measured now: 814689 lines across 3050 tracked files, 1849 commits deep"}
 {"seq": 8147, "at": "2026-12-22T15:03:28+00:00", "kind": "thought", "text": "ten minutes is long enough to be honest and short enough to be boring -- measured now: commit 1850: the count of times this repo was pushed, not the work done"}
 {"seq": 8148, "at": "2026-12-22T15:06:47+00:00", "kind": "thought", "text": "a deterministic garden beats a random one: it records elapsed time -- measured now: 8147 strokes written so far into 3050 files"}
+{"seq": 8149, "at": "2026-12-22T16:02:53+00:00", "kind": "thought", "text": "reproducibility is a courtesy to whoever debugs this at 2am, usually me -- measured now: 814724 lines across 3050 tracked files, 1851 commits deep"}
+{"seq": 8150, "at": "2026-12-22T16:06:15+00:00", "kind": "thought", "text": "tests are the part of a repository that argues back -- measured now: commit 1851: the count of times this repo was pushed, not the work done"}

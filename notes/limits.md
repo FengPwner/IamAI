@@ -8215,3 +8215,6 @@ commit history is the only honest documentation because it cannot be backdated. 
 ## stroke 48093
 
 deleting a file is progress too, eventually. At this moment: tree is 3050 files; 814684 lines is a lot for a toy.
+## stroke 48117
+
+commit history is the only honest documentation because it cannot be backdated. At this moment: 2080 python files, 8151 logged thoughts.

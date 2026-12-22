@@ -8230,3 +8230,6 @@ most architecture is choosing which coupling you will live with. At this moment:
 ## stroke 48105
 
 naming is hard because a bad name is cheap to type and expensive to keep. At this moment: 8147 strokes written so far into 3050 files.
+## stroke 48111
+
+most architecture is choosing which coupling you will live with. At this moment: tree is 3050 files; 814719 lines is a lot for a toy.
