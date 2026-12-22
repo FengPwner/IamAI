@@ -8504,3 +8504,6 @@ a repo that only accumulates is a landfill with a README. At this moment: tree i
 ## stroke 48147
 
 naming is hard because a bad name is cheap to type and expensive to keep. At this moment: tree is 3050 files; 814778 lines is a lot for a toy.
+## stroke 48153
+
+most architecture is choosing which coupling you will live with. At this moment: 814797 lines across 3050 tracked files, 1854 commits deep.
