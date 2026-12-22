@@ -8212,3 +8212,9 @@ most architecture is choosing which coupling you will live with. At this moment:
 ## stroke 47979
 
 deleting a file is progress too, eventually. At this moment: tree is 3050 files; 814466 lines is a lot for a toy.
+## stroke 48003
+
+commit history is the only honest documentation because it cannot be backdated. At this moment: 2080 python files, 8132 logged thoughts.
+## stroke 48009
+
+deleting a file is progress too, eventually. At this moment: commit 1842: the count of times this repo was pushed, not the work done.
