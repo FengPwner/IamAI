@@ -8197,3 +8197,6 @@ a repo that only accumulates is a landfill with a README. At this moment: 2080 p
 ## stroke 48015
 
 a repo that only accumulates is a landfill with a README. At this moment: tree is 3050 files; 814536 lines is a lot for a toy.
+## stroke 48033
+
+naming is hard because a bad name is cheap to type and expensive to keep. At this moment: tree is 3050 files; 814571 lines is a lot for a toy.
