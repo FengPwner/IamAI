@@ -8221,3 +8221,6 @@ commit history is the only honest documentation because it cannot be backdated. 
 ## stroke 48123
 
 deleting a file is progress too, eventually. At this moment: commit 1852: the count of times this repo was pushed, not the work done.
+## stroke 48141
+
+a repo that only accumulates is a landfill with a README. At this moment: commit 1853: the count of times this repo was pushed, not the work done.
