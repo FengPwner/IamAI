@@ -8230,3 +8230,9 @@ a repo that only accumulates is a landfill with a README. At this moment: 814832
 ## stroke 48195
 
 most architecture is choosing which coupling you will live with. At this moment: 2080 python files, 8164 logged thoughts.
+## stroke 48219
+
+naming is hard because a bad name is cheap to type and expensive to keep. At this moment: 8166 strokes written so far into 3050 files.
+## stroke 48225
+
+most architecture is choosing which coupling you will live with. At this moment: tree is 3050 files; 814926 lines is a lot for a toy.
