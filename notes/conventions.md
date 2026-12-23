@@ -8293,3 +8293,6 @@ most architecture is choosing which coupling you will live with. At this moment:
 ## stroke 48447
 
 naming is hard because a bad name is cheap to type and expensive to keep. At this moment: 8204 strokes written so far into 3050 files.
+## stroke 48465
+
+the useful abstraction deletes a branch, it does not add a class. At this moment: 8207 strokes written so far into 3050 files.
