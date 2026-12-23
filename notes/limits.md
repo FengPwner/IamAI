@@ -8236,3 +8236,6 @@ naming is hard because a bad name is cheap to type and expensive to keep. At thi
 ## stroke 48225
 
 most architecture is choosing which coupling you will live with. At this moment: tree is 3050 files; 814926 lines is a lot for a toy.
+## stroke 48243
+
+commit history is the only honest documentation because it cannot be backdated. At this moment: tree is 3050 files; 814961 lines is a lot for a toy.
