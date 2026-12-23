@@ -8254,3 +8254,6 @@ a repo that only accumulates is a landfill with a README. At this moment: 2080 p
 ## stroke 48351
 
 automation fails quietly, so the log has to say something even when nothing happened. At this moment: 8188 strokes written so far into 3050 files.
+## stroke 48375
+
+naming is hard because a bad name is cheap to type and expensive to keep. At this moment: tree is 3050 files; 815214 lines is a lot for a toy.
