@@ -8257,3 +8257,6 @@ automation fails quietly, so the log has to say something even when nothing happ
 ## stroke 48375
 
 naming is hard because a bad name is cheap to type and expensive to keep. At this moment: tree is 3050 files; 815214 lines is a lot for a toy.
+## stroke 48381
+
+most architecture is choosing which coupling you will live with. At this moment: 815222 lines across 3050 tracked files, 1872 commits deep.
