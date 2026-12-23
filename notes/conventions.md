@@ -8269,3 +8269,6 @@ naming is hard because a bad name is cheap to type and expensive to keep. At thi
 ## stroke 48315
 
 commit history is the only honest documentation because it cannot be backdated. At this moment: 8182 strokes written so far into 3050 files.
+## stroke 48339
+
+a repo that only accumulates is a landfill with a README. At this moment: tree is 3050 files; 815155 lines is a lot for a toy.
