@@ -8284,3 +8284,9 @@ a repo that only accumulates is a landfill with a README. At this moment: commit
 ## stroke 48393
 
 automation fails quietly, so the log has to say something even when nothing happened. At this moment: tree is 3050 files; 815249 lines is a lot for a toy.
+## stroke 48417
+
+naming is hard because a bad name is cheap to type and expensive to keep. At this moment: 815303 lines across 3050 tracked files, 1875 commits deep.
+## stroke 48423
+
+most architecture is choosing which coupling you will live with. At this moment: 2080 python files, 8202 logged thoughts.
