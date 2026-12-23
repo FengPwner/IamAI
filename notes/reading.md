@@ -8528,3 +8528,9 @@ automation fails quietly, so the log has to say something even when nothing happ
 ## stroke 48285
 
 a repo that only accumulates is a landfill with a README. At this moment: 815050 lines across 3050 tracked files, 1862 commits deep.
+## stroke 48303
+
+naming is hard because a bad name is cheap to type and expensive to keep. At this moment: 815074 lines across 3050 tracked files, 1864 commits deep.
+## stroke 48309
+
+most architecture is choosing which coupling you will live with. At this moment: 2080 python files, 8183 logged thoughts.
