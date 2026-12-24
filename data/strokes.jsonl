@@ -8252,3 +8252,5 @@
 {"seq": 8252, "at": "2026-12-24T19:05:03+00:00", "kind": "thought", "text": "ten minutes is long enough to be honest and short enough to be boring -- measured now: 8251 strokes written so far into 3050 files"}
 {"seq": 8253, "at": "2026-12-24T20:01:33+00:00", "kind": "thought", "text": "a deterministic garden beats a random one: it records elapsed time -- measured now: 815941 lines across 3050 tracked files, 1904 commits deep"}
 {"seq": 8254, "at": "2026-12-24T20:05:01+00:00", "kind": "thought", "text": "reproducibility is a courtesy to whoever debugs this at 2am, usually me -- measured now: 2080 python files, 8255 logged thoughts"}
+{"seq": 8255, "at": "2026-12-24T21:01:31+00:00", "kind": "thought", "text": "tests are the part of a repository that argues back -- measured now: 8254 strokes written so far into 3050 files"}
+{"seq": 8256, "at": "2026-12-24T21:04:23+00:00", "kind": "thought", "text": "growth that never stops is a tumour, not a garden -- measured now: tree is 3050 files; 815976 lines is a lot for a toy"}
