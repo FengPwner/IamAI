@@ -38252,3 +38252,5 @@ round 48722  bloom 100.0%  plants  146/384
 
 - stroke 48728: round 48728  bloom 100.0%  plants  146/384, bloom 100.0%
 - stroke 48734: round 48734  bloom 100.0%  plants  146/384, bloom 100.0%
+- stroke 48740: round 48740  bloom 100.0%  plants  146/384, bloom 100.0%
+- stroke 48746: round 48746  bloom 100.0%  plants  146/384, bloom 100.0%

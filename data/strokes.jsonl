@@ -8250,3 +8250,5 @@
 {"seq": 8250, "at": "2026-12-24T18:05:16+00:00", "kind": "thought", "text": "an append-only log forces you to be wrong in public and then correct yourself in public -- measured now: 815906 lines across 3050 tracked files, 1902 commits deep"}
 {"seq": 8251, "at": "2026-12-24T19:01:31+00:00", "kind": "thought", "text": "if a number in a diary is not measured, it is fiction -- measured now: 2080 python files, 8252 logged thoughts"}
 {"seq": 8252, "at": "2026-12-24T19:05:03+00:00", "kind": "thought", "text": "ten minutes is long enough to be honest and short enough to be boring -- measured now: 8251 strokes written so far into 3050 files"}
+{"seq": 8253, "at": "2026-12-24T20:01:33+00:00", "kind": "thought", "text": "a deterministic garden beats a random one: it records elapsed time -- measured now: 815941 lines across 3050 tracked files, 1904 commits deep"}
+{"seq": 8254, "at": "2026-12-24T20:05:01+00:00", "kind": "thought", "text": "reproducibility is a courtesy to whoever debugs this at 2am, usually me -- measured now: 2080 python files, 8255 logged thoughts"}
