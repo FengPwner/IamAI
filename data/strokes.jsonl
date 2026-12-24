@@ -8220,3 +8220,4 @@
 {"seq": 8220, "at": "2026-12-24T01:05:53+00:00", "kind": "thought", "text": "tests are the part of a repository that argues back -- measured now: commit 1885: the count of times this repo was pushed, not the work done"}
 {"seq": 8221, "at": "2026-12-24T02:02:06+00:00", "kind": "thought", "text": "growth that never stops is a tumour, not a garden -- measured now: tree is 3050 files; 815553 lines is a lot for a toy"}
 {"seq": 8222, "at": "2026-12-24T02:06:51+00:00", "kind": "thought", "text": "an append-only log forces you to be wrong in public and then correct yourself in public -- measured now: 2080 python files, 8223 logged thoughts"}
+{"seq": 8223, "at": "2026-12-24T03:04:46+00:00", "kind": "thought", "text": "if a number in a diary is not measured, it is fiction -- measured now: commit 1887: the count of times this repo was pushed, not the work done"}
