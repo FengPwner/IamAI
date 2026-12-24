@@ -8582,3 +8582,6 @@ automation fails quietly, so the log has to say something even when nothing happ
 ## stroke 48597
 
 a repo that only accumulates is a landfill with a README. At this moment: commit 1891: the count of times this repo was pushed, not the work done.
+## stroke 48615
+
+naming is hard because a bad name is cheap to type and expensive to keep. At this moment: commit 1893: the count of times this repo was pushed, not the work done.
