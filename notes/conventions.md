@@ -8320,3 +8320,9 @@ naming is hard because a bad name is cheap to type and expensive to keep. At thi
 ## stroke 48603
 
 naming is hard because a bad name is cheap to type and expensive to keep. At this moment: tree is 3050 files; 815683 lines is a lot for a toy.
+## stroke 48621
+
+the useful abstraction deletes a branch, it does not add a class. At this moment: tree is 3050 files; 815718 lines is a lot for a toy.
+## stroke 48627
+
+commit history is the only honest documentation because it cannot be backdated. At this moment: 815726 lines across 3050 tracked files, 1894 commits deep.
