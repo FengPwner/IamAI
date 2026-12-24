@@ -8233,3 +8233,4 @@
 {"seq": 8233, "at": "2026-12-24T09:07:59+00:00", "kind": "thought", "text": "reproducibility is a courtesy to whoever debugs this at 2am, usually me -- measured now: 8232 strokes written so far into 3050 files"}
 {"seq": 8234, "at": "2026-12-24T10:04:06+00:00", "kind": "thought", "text": "tests are the part of a repository that argues back -- measured now: 815723 lines across 3050 tracked files, 1894 commits deep"}
 {"seq": 8235, "at": "2026-12-24T10:08:24+00:00", "kind": "thought", "text": "growth that never stops is a tumour, not a garden -- measured now: 2080 python files, 8236 logged thoughts"}
+{"seq": 8236, "at": "2026-12-24T11:04:03+00:00", "kind": "thought", "text": "an append-only log forces you to be wrong in public and then correct yourself in public -- measured now: 8235 strokes written so far into 3050 files"}
