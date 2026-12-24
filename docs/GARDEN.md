@@ -38183,3 +38183,5 @@ round 48650  bloom 100.0%  plants  146/384
 @@..@..@..@.@@@.@..@@..@.@@.@.@...@@.@...@.@.@@.
 ```
 
+- stroke 48656: round 48656  bloom 100.0%  plants  146/384, bloom 100.0%
+- stroke 48662: round 48662  bloom 100.0%  plants  146/384, bloom 100.0%
