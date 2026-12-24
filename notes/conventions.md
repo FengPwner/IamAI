@@ -8317,3 +8317,6 @@ automation fails quietly, so the log has to say something even when nothing happ
 ## stroke 48573
 
 naming is hard because a bad name is cheap to type and expensive to keep. At this moment: 2080 python files, 8227 logged thoughts.
+## stroke 48603
+
+naming is hard because a bad name is cheap to type and expensive to keep. At this moment: tree is 3050 files; 815683 lines is a lot for a toy.
