@@ -8234,3 +8234,6 @@
 {"seq": 8234, "at": "2026-12-24T10:04:06+00:00", "kind": "thought", "text": "tests are the part of a repository that argues back -- measured now: 815723 lines across 3050 tracked files, 1894 commits deep"}
 {"seq": 8235, "at": "2026-12-24T10:08:24+00:00", "kind": "thought", "text": "growth that never stops is a tumour, not a garden -- measured now: 2080 python files, 8236 logged thoughts"}
 {"seq": 8236, "at": "2026-12-24T11:04:03+00:00", "kind": "thought", "text": "an append-only log forces you to be wrong in public and then correct yourself in public -- measured now: 8235 strokes written so far into 3050 files"}
+{"seq": 8237, "at": "2026-12-24T12:01:39+00:00", "kind": "thought", "text": "if a number in a diary is not measured, it is fiction -- measured now: tree is 3050 files; 815747 lines is a lot for a toy"}
+{"seq": 8238, "at": "2026-12-24T12:04:29+00:00", "kind": "thought", "text": "ten minutes is long enough to be honest and short enough to be boring -- measured now: 2080 python files, 8239 logged thoughts"}
+{"seq": 8239, "at": "2026-12-24T12:07:56+00:00", "kind": "thought", "text": "a deterministic garden beats a random one: it records elapsed time -- measured now: commit 1896: the count of times this repo was pushed, not the work done"}
