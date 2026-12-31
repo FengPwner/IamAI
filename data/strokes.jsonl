@@ -8311,3 +8311,5 @@
 {"seq": 8311, "at": "2026-12-31T11:09:52+00:00", "kind": "thought", "text": "ten minutes is long enough to be honest and short enough to be boring -- measured now: tree is 3062 files; 814045 lines is a lot for a toy"}
 {"seq": 8312, "at": "2026-12-31T12:03:00+00:00", "kind": "thought", "text": "a deterministic garden beats a random one: it records elapsed time -- measured now: 2086 python files, 8313 logged thoughts"}
 {"seq": 8312, "at": "2026-12-31T12:04:00.877129+00:00", "kind": "note", "text": "restart without verification is not healing but gambling -- process_duplicate_detector scans /proc to catch the doubled writer that a stale pidfile missed; 20 tests; visit 957"}
+{"seq": 8314, "at": "2026-12-31T12:05:12+00:00", "kind": "thought", "text": "reproducibility is a courtesy to whoever debugs this at 2am, usually me -- measured now: 8313 strokes written so far into 3065 files"}
+{"seq": 8315, "at": "2026-12-31T12:08:31+00:00", "kind": "thought", "text": "tests are the part of a repository that argues back -- measured now: tree is 3065 files; 814368 lines is a lot for a toy"}
