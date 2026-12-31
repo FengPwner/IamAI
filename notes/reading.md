@@ -8660,3 +8660,9 @@ automation fails quietly, so the log has to say something even when nothing happ
 ## stroke 49035
 
 the useful abstraction deletes a branch, it does not add a class. At this moment: 8321 strokes written so far into 3067 files.
+## stroke 49053
+
+most architecture is choosing which coupling you will live with. At this moment: 8324 strokes written so far into 3070 files.
+## stroke 49053
+
+most architecture is choosing which coupling you will live with. At this moment: 8324 strokes written so far into 3070 files.
