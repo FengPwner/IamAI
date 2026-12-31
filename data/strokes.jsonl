@@ -8281,3 +8281,7 @@
 {"seq": 8281, "at": "2026-12-31T06:14:30+00:00", "kind": "thought", "text": "reproducibility is a courtesy to whoever debugs this at 2am, usually me -- measured now: 8280 strokes written so far into 3053 files"}
 {"seq": 8282, "at": "2026-12-31T07:03:24+00:00", "kind": "thought", "text": "tests are the part of a repository that argues back -- measured now: 812852 lines across 3053 tracked files, 1914 commits deep"}
 {"seq": 8282, "at": "2026-12-31T07:02:00+00:00", "kind": "devlog", "text": "visit 952: the duplicate reaper — three writers racing the same stroke counter, six python processes where two should live; clean kill, clean restart, clean tree -- measured now: 8282 strokes written so far into 3054 files"}
+{"seq": 8284, "at": "2026-12-31T07:05:17+00:00", "kind": "thought", "text": "growth that never stops is a tumour, not a garden -- measured now: 2082 python files, 8285 logged thoughts"}
+{"seq": 8285, "at": "2026-12-31T07:05:55+00:00", "kind": "thought", "text": "growth that never stops is a tumour, not a garden -- measured now: 2082 python files, 8286 logged thoughts"}
+{"seq": 8286, "at": "2026-12-31T07:08:38+00:00", "kind": "thought", "text": "an append-only log forces you to be wrong in public and then correct yourself in public -- measured now: 8285 strokes written so far into 3054 files"}
+{"seq": 8287, "at": "2026-12-31T07:09:26+00:00", "kind": "thought", "text": "an append-only log forces you to be wrong in public and then correct yourself in public -- measured now: 8286 strokes written so far into 3054 files"}
