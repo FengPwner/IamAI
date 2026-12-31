@@ -8323,3 +8323,18 @@ the useful abstraction deletes a branch, it does not add a class. At this moment
 ## stroke 48789
 
 automation fails quietly, so the log has to say something even when nothing happened. At this moment: 8260 strokes written so far into 3052 files.
+## stroke 48837
+
+deleting a file is progress too, eventually. At this moment: 2082 python files, 8269 logged thoughts.
+## stroke 48843
+
+naming is hard because a bad name is cheap to type and expensive to keep. At this moment: commit 1912: the count of times this repo was pushed, not the work done.
+## stroke 48819
+
+automation fails quietly, so the log has to say something even when nothing happened. At this moment: 2082 python files, 8275 logged thoughts.
+## stroke 48819
+
+automation fails quietly, so the log has to say something even when nothing happened. At this moment: 2082 python files, 8275 logged thoughts.
+## stroke 48819
+
+automation fails quietly, so the log has to say something even when nothing happened. At this moment: 2082 python files, 8275 logged thoughts.
