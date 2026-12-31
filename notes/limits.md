@@ -8383,3 +8383,9 @@ the useful abstraction deletes a branch, it does not add a class. At this moment
 ## stroke 49077
 
 the useful abstraction deletes a branch, it does not add a class. At this moment: tree is 3074 files; 817258 lines is a lot for a toy.
+## stroke 49095
+
+most architecture is choosing which coupling you will live with. At this moment: tree is 3074 files; 817340 lines is a lot for a toy.
+## stroke 49101
+
+automation fails quietly, so the log has to say something even when nothing happened. At this moment: 817348 lines across 3074 tracked files, 1946 commits deep.
