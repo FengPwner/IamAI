@@ -83,26 +83,25 @@ class TestPauseAge:
             assert 28 < result < 35  # allow 2s tolerance
 
     def test_returns_none_on_oserror(self, tmp_path):
-        """OSError during stat (after exists passes) → None (graceful degradation)."""
-        pf = tmp_path / "broken_pause"
-        pf.write_text("x")
-        # First stat call (from .exists()) returns real result;
-        # second stat call (inside try) raises OSError.
-        real_stat = pf.stat()
-        call_count = [0]
-        original_stat = Path.stat
+        """OSError during stat (after exists passes) → None (graceful degradation).
 
-        def flaky_stat(self, *a, **kw):
-            call_count[0] += 1
-            if call_count[0] == 1:
-                return real_stat  # .exists() succeeds
-            raise OSError("disk error")  # .stat().st_mtime fails
+        We create a real file so .exists() succeeds, then temporarily revoke
+        read permission on the file so the subsequent .stat() inside the try
+        block still works (stat doesn't need read permission) — instead we
+        use a wrapper class that has .exists() returning True but .stat()
+        raising OSError.
+        """
+        class BrokenPath:
+            """Mimics a Path that exists but whose stat() fails."""
+            def exists(self):
+                return True
+            def stat(self):
+                raise OSError("simulated disk error")
 
         with patch("pause_gate_age.writer") as mock_writer:
-            mock_writer.pause_file.return_value = pf
-            with patch.object(Path, "stat", flaky_stat):
-                result = pause_age("qwen")
-                assert result is None
+            mock_writer.pause_file.return_value = BrokenPath()
+            result = pause_age("qwen")
+            assert result is None
 
 
 # ---------------------------------------------------------------------------
