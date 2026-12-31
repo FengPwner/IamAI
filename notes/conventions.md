@@ -8392,3 +8392,6 @@ automation fails quietly, so the log has to say something even when nothing happ
 ## stroke 48933
 
 the useful abstraction deletes a branch, it does not add a class. At this moment: 2084 python files, 8302 logged thoughts.
+## stroke 48963
+
+the useful abstraction deletes a branch, it does not add a class. At this moment: tree is 3059 files; 813624 lines is a lot for a toy.
