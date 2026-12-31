@@ -8407,3 +8407,6 @@ most architecture is choosing which coupling you will live with. At this moment:
 ## stroke 49017
 
 automation fails quietly, so the log has to say something even when nothing happened. At this moment: 8318 strokes written so far into 3067 files.
+## stroke 49041
+
+naming is hard because a bad name is cheap to type and expensive to keep. At this moment: tree is 3070 files; 815793 lines is a lot for a toy.
