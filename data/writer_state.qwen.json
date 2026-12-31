@@ -1,12 +1,6 @@
 {
   "history": [
     {
-      "at": "2026-12-24T06:04:40+00:00",
-      "kind": "thought",
-      "path": "data/strokes.jsonl",
-      "seq": 48589
-    },
-    {
       "at": "2026-12-24T06:05:44+00:00",
       "kind": "devlog",
       "path": "docs/DEVLOG.md",
@@ -2399,13 +2393,19 @@
       "kind": "note",
       "path": "notes/conventions.md",
       "seq": 48988
+    },
+    {
+      "at": "2026-12-31T12:01:56+00:00",
+      "kind": "metrics",
+      "path": "docs/METRICS.md",
+      "seq": 48989
     }
   ],
-  "seq": 48989,
+  "seq": 48990,
   "tally": {
     "devlog": 8110,
     "garden": 8110,
-    "metrics": 8109,
+    "metrics": 8110,
     "note": 8110,
     "snippet": 8109,
     "thought": 8109
