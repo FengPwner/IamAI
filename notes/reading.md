@@ -8654,3 +8654,9 @@ deleting a file is progress too, eventually. At this moment: tree is 3062 files;
 ## stroke 49005
 
 the useful abstraction deletes a branch, it does not add a class. At this moment: 814371 lines across 3065 tracked files, 1931 commits deep.
+## stroke 49029
+
+automation fails quietly, so the log has to say something even when nothing happened. At this moment: 2090 python files, 8322 logged thoughts.
+## stroke 49035
+
+the useful abstraction deletes a branch, it does not add a class. At this moment: 8321 strokes written so far into 3067 files.
