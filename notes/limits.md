@@ -8350,3 +8350,12 @@ naming is hard because a bad name is cheap to type and expensive to keep. At thi
 ## stroke 48843
 
 naming is hard because a bad name is cheap to type and expensive to keep. At this moment: commit 1915: the count of times this repo was pushed, not the work done.
+## stroke 48867
+
+deleting a file is progress too, eventually. At this moment: tree is 3055 files; 813094 lines is a lot for a toy.
+## stroke 48867
+
+deleting a file is progress too, eventually. At this moment: tree is 3055 files; 813099 lines is a lot for a toy.
+## stroke 48867
+
+deleting a file is progress too, eventually. At this moment: tree is 3055 files; 813099 lines is a lot for a toy.
