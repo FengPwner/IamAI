@@ -8389,3 +8389,6 @@ automation fails quietly, so the log has to say something even when nothing happ
 ## stroke 48861
 
 automation fails quietly, so the log has to say something even when nothing happened. At this moment: commit 1918: the count of times this repo was pushed, not the work done.
+## stroke 48933
+
+the useful abstraction deletes a branch, it does not add a class. At this moment: 2084 python files, 8302 logged thoughts.

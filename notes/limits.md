@@ -8359,3 +8359,6 @@ deleting a file is progress too, eventually. At this moment: tree is 3055 files;
 ## stroke 48867
 
 deleting a file is progress too, eventually. At this moment: tree is 3055 files; 813099 lines is a lot for a toy.
+## stroke 48939
+
+most architecture is choosing which coupling you will live with. At this moment: 8301 strokes written so far into 3058 files.
