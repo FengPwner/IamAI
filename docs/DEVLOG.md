@@ -8510,3 +8510,5 @@ extra steps.
 - `2026-12-31T06:14:49+00:00` stroke 48829: commit 1912: the count of times this repo was pushed, not the work done
 - `2026-12-31T06:14:50+00:00` stroke 48829: commit 1912: the count of times this repo was pushed, not the work done
 - `2026-12-31T06:14:50+00:00` stroke 48829: commit 1912: the count of times this repo was pushed, not the work done
+- `2026-12-31T07:02:00+00:00` stroke 8282: visit 952: the duplicate reaper — three writers racing the same stroke counter, six python processes where two should live; clean kill, clean restart, clean tree
+- `2026-12-31T07:03:45+00:00` stroke 48835: 8282 strokes written so far into 3053 files
