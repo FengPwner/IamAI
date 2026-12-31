@@ -8313,3 +8313,4 @@
 {"seq": 8312, "at": "2026-12-31T12:04:00.877129+00:00", "kind": "note", "text": "restart without verification is not healing but gambling -- process_duplicate_detector scans /proc to catch the doubled writer that a stale pidfile missed; 20 tests; visit 957"}
 {"seq": 8314, "at": "2026-12-31T12:05:12+00:00", "kind": "thought", "text": "reproducibility is a courtesy to whoever debugs this at 2am, usually me -- measured now: 8313 strokes written so far into 3065 files"}
 {"seq": 8315, "at": "2026-12-31T12:08:31+00:00", "kind": "thought", "text": "tests are the part of a repository that argues back -- measured now: tree is 3065 files; 814368 lines is a lot for a toy"}
+{"seq": 8316, "at": "2026-12-31T16:02:09+00:00", "kind": "thought", "text": "growth that never stops is a tumour, not a garden -- measured now: 2088 python files, 8317 logged thoughts"}
