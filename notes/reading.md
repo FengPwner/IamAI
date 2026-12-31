@@ -8642,3 +8642,6 @@ commit history is the only honest documentation because it cannot be backdated. 
 ## stroke 48873
 
 automation fails quietly, so the log has to say something even when nothing happened. At this moment: 813116 lines across 3055 tracked files, 1920 commits deep.
+## stroke 48951
+
+deleting a file is progress too, eventually. At this moment: 2084 python files, 8306 logged thoughts.

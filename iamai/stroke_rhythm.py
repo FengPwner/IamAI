@@ -1,236 +1,206 @@
+"""stroke_rhythm — classify the cadence pattern of a stroke sequence.
+
+An autonomous writer produces strokes at roughly regular intervals.
+But "roughly" hides information: is the writer steady, bursty, or
+stalling?  This module turns a list of timestamps into a rhythm
+classification and a set of diagnostic numbers.
+
+Rhythm classes:
+
+============  ===========================================================
+class         meaning
+============  ===========================================================
+``steady``    inter-stroke gaps stay within a tight band around the median
+``bursty``    short bursts separated by long pauses (high variance)
+``gappy``     mostly steady but with one or more anomalously long gaps
+``stalled``   the most recent gap exceeds the expected cadence by 2x+
+``sparse``    too few data points to classify (< 5 strokes)
+============  ===========================================================
+
+Usage:
+
+>>> from datetime import datetime, timezone, timedelta
+>>> base = datetime(2026, 12, 31, 10, 0, 0, tzinfo=timezone.utc)
+>>> times = [base + timedelta(seconds=15*i) for i in range(20)]
+>>> result = classify_rhythm(times, expected_interval_s=15)
+>>> result['rhythm']
+'steady'
+>>> result['median_gap_s']
+15.0
+
+Zero dependencies.  stdlib only.
 """
-stroke_rhythm: 测量写作笔触的节奏模式
 
-写作不是打字——它有呼吸。有些时段笔触均匀如机械（可能是模板化），
-有些时段忽快忽慢（有机的、活的），有些时段逐渐变慢（疲劳）。
+from __future__ import annotations
 
-这个模块分析 inter-stroke interval 的统计特征，帮助 caretaker 判断：
-- 写作节奏是否过于机械（interval 太均匀 → 可能是模板驱动）
-- 写手是否疲劳（interval 逐渐变长）
-- 是否出现爆发式写作（健康的创造性节奏）
-- 整体节奏得分（有机度 0-1）
-"""
+from datetime import datetime, timezone
+from typing import List, Dict, Any, Optional
 
-import time
-from collections import deque
-from dataclasses import dataclass, field
-from typing import Deque, List, Optional, Tuple
-from math import log, sqrt
+# ---------------------------------------------------------------------------
+# Public API
+# ---------------------------------------------------------------------------
+
+RHYTHM_STEADY = "steady"
+RHYTHM_BURSTY = "bursty"
+RHYTHM_GAPPY = "gappy"
+RHYTHM_STALLED = "stalled"
+RHYTHM_SPARSE = "sparse"
 
 
-@dataclass
-class RhythmSnapshot:
-    """某一时刻的节奏快照"""
-    mean_interval: float       # 平均间隔（秒）
-    cv: float                  # 变异系数（std/mean），越高越有机
-    trend: float               # 趋势斜率（正=变慢，负=变快）
-    burst_count: int           # 最近的爆发次数
-    rhythm_score: float        # 综合有机度得分 0-1
-    classification: str        # mechanical / fatigued / bursty / erratic / organic
+def classify_rhythm(
+    timestamps: List[datetime],
+    expected_interval_s: float = 15.0,
+    stall_multiplier: float = 2.0,
+    burst_cv_threshold: float = 0.8,
+    gap_z_threshold: float = 3.0,
+) -> Dict[str, Any]:
+    """Classify the rhythm of a sequence of stroke timestamps.
+
+    Parameters
+    ----------
+    timestamps : list of datetime
+        Stroke timestamps, assumed sorted ascending.
+    expected_interval_s : float
+        The writer's target interval between strokes (seconds).
+    stall_multiplier : float
+        If the last gap exceeds expected_interval * stall_multiplier,
+        the rhythm is "stalled" regardless of other metrics.
+    burst_cv_threshold : float
+        Coefficient of variation above which the rhythm is "bursty".
+    gap_z_threshold : float
+        Z-score above which a gap is considered anomalous ("gappy").
+
+    Returns
+    -------
+    dict with keys:
+        rhythm          : str — one of the RHYTHM_* constants
+        stroke_count    : int
+        gaps            : list of float — inter-stroke gaps in seconds
+        median_gap_s    : float
+        mean_gap_s      : float
+        cv              : float — coefficient of variation of gaps
+        max_gap_s       : float
+        min_gap_s       : float
+        anomalous_gaps  : list of int — indices of gaps exceeding z-threshold
+        last_gap_s      : float — most recent gap (0 if < 2 timestamps)
+        expected_interval_s : float — echoed parameter
+    """
+    n = len(timestamps)
+
+    if n < 5:
+        return _sparse_result(n, expected_interval_s)
+
+    gaps = _compute_gaps(timestamps)
+    if not gaps:
+        return _sparse_result(n, expected_interval_s)
+
+    median_gap = _median(gaps)
+    mean_gap = sum(gaps) / len(gaps)
+    std_gap = _std(gaps, mean_gap)
+    cv = std_gap / mean_gap if mean_gap > 0 else 0.0
+    max_gap = max(gaps)
+    min_gap = min(gaps)
+    last_gap = gaps[-1]
+
+    # Anomalous gaps (z-score above threshold)
+    anomalous = []
+    if std_gap > 0:
+        for i, g in enumerate(gaps):
+            z = (g - mean_gap) / std_gap
+            if z > gap_z_threshold:
+                anomalous.append(i)
+
+    # --- Classification logic ---
+
+    # Stalled: last gap is way too long
+    if last_gap > expected_interval_s * stall_multiplier:
+        rhythm = RHYTHM_STALLED
+    # Bursty: high coefficient of variation across all gaps
+    elif cv > burst_cv_threshold:
+        rhythm = RHYTHM_BURSTY
+    # Gappy: a few anomalous gaps but otherwise steady
+    elif len(anomalous) > 0:
+        rhythm = RHYTHM_GAPPY
+    # Steady: low variance, no anomalies
+    else:
+        rhythm = RHYTHM_STEADY
+
+    return {
+        "rhythm": rhythm,
+        "stroke_count": n,
+        "gaps": gaps,
+        "median_gap_s": median_gap,
+        "mean_gap_s": round(mean_gap, 3),
+        "cv": round(cv, 4),
+        "max_gap_s": max_gap,
+        "min_gap_s": min_gap,
+        "anomalous_gaps": anomalous,
+        "last_gap_s": last_gap,
+        "expected_interval_s": expected_interval_s,
+    }
 
 
-class StrokeRhythm:
-    """追踪写作节奏模式"""
+def rhythm_health_score(result: Dict[str, Any]) -> float:
+    """Score rhythm health on a 0.0–1.0 scale.
 
-    def __init__(self, window_size: int = 100):
-        """
-        Args:
-            window_size: 分析窗口大小（最近 N 个 interval）
-        """
-        self.window_size = window_size
-        self.timestamps: Deque[float] = deque(maxlen=window_size + 1)
+    steady  → 1.0
+    gappy   → 0.7
+    bursty  → 0.4
+    stalled → 0.1
+    sparse  → 0.0  (not enough data)
+    """
+    scores = {
+        RHYTHM_STEADY: 1.0,
+        RHYTHM_GAPPY: 0.7,
+        RHYTHM_BURSTY: 0.4,
+        RHYTHM_STALLED: 0.1,
+        RHYTHM_SPARSE: 0.0,
+    }
+    return scores.get(result.get("rhythm", RHYTHM_SPARSE), 0.0)
 
-    def record(self, timestamp: float = None) -> None:
-        """记录一次 stroke 的时间戳"""
-        if timestamp is None:
-            timestamp = time.time()
-        self.timestamps.append(timestamp)
 
-    def intervals(self) -> List[float]:
-        """计算相邻 stroke 之间的间隔列表"""
-        ts = list(self.timestamps)
-        if len(ts) < 2:
-            return []
-        return [ts[i + 1] - ts[i] for i in range(len(ts) - 1)]
+# ---------------------------------------------------------------------------
+# Internal helpers
+# ---------------------------------------------------------------------------
 
-    def mean_interval(self) -> float:
-        """平均间隔（秒）"""
-        ivs = self.intervals()
-        if not ivs:
-            return 0.0
-        return sum(ivs) / len(ivs)
+def _compute_gaps(timestamps: List[datetime]) -> List[float]:
+    """Compute inter-stroke gaps in seconds."""
+    gaps = []
+    for i in range(1, len(timestamps)):
+        delta = (timestamps[i] - timestamps[i - 1]).total_seconds()
+        gaps.append(abs(delta))  # abs guards against clock skew
+    return gaps
 
-    def std_interval(self) -> float:
-        """间隔的标准差"""
-        ivs = self.intervals()
-        if len(ivs) < 2:
-            return 0.0
-        mean = sum(ivs) / len(ivs)
-        variance = sum((x - mean) ** 2 for x in ivs) / (len(ivs) - 1)
-        return sqrt(variance)
 
-    def coefficient_of_variation(self) -> float:
-        """变异系数 CV = std / mean
+def _median(values: List[float]) -> float:
+    s = sorted(values)
+    n = len(s)
+    if n == 0:
+        return 0.0
+    mid = n // 2
+    if n % 2 == 1:
+        return s[mid]
+    return (s[mid - 1] + s[mid]) / 2.0
 
-        CV 低（<0.3）→ 间隔太均匀，可能是机械式的
-        CV 高（>0.7）→ 变化大，有机的、活的
-        """
-        mean = self.mean_interval()
-        if mean <= 0:
-            return 0.0
-        return self.std_interval() / mean
 
-    def trend_slope(self) -> float:
-        """用简单线性回归计算间隔的趋势斜率
+def _std(values: List[float], mean: float) -> float:
+    if len(values) < 2:
+        return 0.0
+    variance = sum((v - mean) ** 2 for v in values) / (len(values) - 1)
+    return variance ** 0.5
 
-        正值 → 间隔在变长（写手在变慢/疲劳）
-        负值 → 间隔在变短（写手在加速/进入状态）
-        接近零 → 稳定
-        """
-        ivs = self.intervals()
-        n = len(ivs)
-        if n < 2:
-            return 0.0
 
-        # x = 序号, y = interval
-        x_mean = (n - 1) / 2.0
-        y_mean = sum(ivs) / n
-
-        numerator = sum((i - x_mean) * (ivs[i] - y_mean) for i in range(n))
-        denominator = sum((i - x_mean) ** 2 for i in range(n))
-
-        if denominator == 0:
-            return 0.0
-        return numerator / denominator
-
-    def detect_bursts(self, threshold_factor: float = 0.3) -> List[Tuple[int, int]]:
-        """检测爆发式写作区间
-
-        爆发 = 连续 N 个 interval 都小于 mean * threshold_factor
-        返回 [(start_idx, end_idx), ...]
-        """
-        ivs = self.intervals()
-        if not ivs:
-            return []
-
-        mean = sum(ivs) / len(ivs)
-        threshold = mean * threshold_factor
-        bursts = []
-        start = None
-
-        for i, iv in enumerate(ivs):
-            if iv < threshold:
-                if start is None:
-                    start = i
-            else:
-                if start is not None and i - start >= 2:
-                    bursts.append((start, i - 1))
-                start = None
-
-        # 收尾
-        if start is not None and len(ivs) - start >= 2:
-            bursts.append((start, len(ivs) - 1))
-
-        return bursts
-
-    def rhythm_score(self) -> float:
-        """综合有机度得分（0-1）
-
-        考量维度：
-        - CV 在 0.4-1.0 之间最佳（不太机械也不太混乱）
-        - 趋势斜率接近零最佳（没有明显疲劳）
-        - 有适量的 burst（创造力爆发）
-        """
-        if len(self.timestamps) < 3:
-            return 0.5  # 数据不足，返回中性值
-
-        cv = self.coefficient_of_variation()
-        slope = self.trend_slope()
-        bursts = self.detect_bursts()
-
-        # CV 得分：钟形曲线，峰值在 0.6
-        cv_score = max(0, 1.0 - abs(cv - 0.6) / 0.6)
-
-        # 趋势得分：斜率越接近零越好（归一化）
-        mean_iv = self.mean_interval()
-        if mean_iv > 0:
-            normalized_slope = abs(slope) / mean_iv
-            trend_score = max(0, 1.0 - normalized_slope * 10)
-        else:
-            trend_score = 0.5
-
-        # 爆发得分：有一些爆发是好的（1-3 个最佳）
-        burst_count = len(bursts)
-        if burst_count == 0:
-            burst_score = 0.3  # 没有爆发，有点机械
-        elif burst_count <= 3:
-            burst_score = 1.0  # 适量爆发
-        elif burst_count <= 6:
-            burst_score = 0.7  # 较多爆发
-        else:
-            burst_score = 0.4  # 太多爆发，可能不稳定
-
-        # 加权综合
-        return 0.4 * cv_score + 0.3 * trend_score + 0.3 * burst_score
-
-    def classify(self) -> str:
-        """分类当前的节奏模式
-
-        Returns:
-            分类字符串:
-            - "mechanical": CV < 0.3，太均匀，像机器
-            - "fatigued": 趋势斜率明显正，在变慢
-            - "bursty": 高 CV + 多个爆发区间
-            - "erratic": CV > 1.5，太混乱
-            - "organic": 健康的变化范围
-        """
-        if len(self.timestamps) < 3:
-            return "unknown"
-
-        cv = self.coefficient_of_variation()
-        slope = self.trend_slope()
-        mean_iv = self.mean_interval()
-
-        # 疲劳检测：斜率为正且显著
-        if mean_iv > 0 and slope / mean_iv > 0.05:
-            return "fatigued"
-
-        # 机械检测
-        if cv < 0.3:
-            return "mechanical"
-
-        # 混乱检测
-        if cv > 1.5:
-            return "erratic"
-
-        # 爆发检测
-        bursts = self.detect_bursts()
-        if cv > 0.7 and len(bursts) >= 2:
-            return "bursty"
-
-        return "organic"
-
-    def snapshot(self) -> RhythmSnapshot:
-        """生成当前节奏的完整快照"""
-        return RhythmSnapshot(
-            mean_interval=self.mean_interval(),
-            cv=self.coefficient_of_variation(),
-            trend=self.trend_slope(),
-            burst_count=len(self.detect_bursts()),
-            rhythm_score=self.rhythm_score(),
-            classification=self.classify(),
-        )
-
-    def summary(self) -> str:
-        """生成可读的节奏摘要"""
-        snap = self.snapshot()
-        n = len(self.timestamps)
-        return (
-            f"rhythm: {snap.classification} | "
-            f"score={snap.rhythm_score:.2f} | "
-            f"cv={snap.cv:.2f} | "
-            f"trend={snap.trend:+.3f}s/stroke | "
-            f"mean_iv={snap.mean_interval:.1f}s | "
-            f"bursts={snap.burst_count} | "
-            f"n={n}"
-        )
+def _sparse_result(n: int, expected_interval_s: float) -> Dict[str, Any]:
+    return {
+        "rhythm": RHYTHM_SPARSE,
+        "stroke_count": n,
+        "gaps": [],
+        "median_gap_s": 0.0,
+        "mean_gap_s": 0.0,
+        "cv": 0.0,
+        "max_gap_s": 0.0,
+        "min_gap_s": 0.0,
+        "anomalous_gaps": [],
+        "last_gap_s": 0.0,
+        "expected_interval_s": expected_interval_s,
+    }
