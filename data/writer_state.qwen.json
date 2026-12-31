@@ -1,84 +1,6 @@
 {
   "history": [
     {
-      "at": "2026-12-24T14:06:50+00:00",
-      "kind": "metrics",
-      "path": "docs/METRICS.md",
-      "seq": 48677
-    },
-    {
-      "at": "2026-12-24T14:07:43+00:00",
-      "kind": "snippet",
-      "path": "notes/history.md",
-      "seq": 48678
-    },
-    {
-      "at": "2026-12-24T15:01:22+00:00",
-      "kind": "thought",
-      "path": "data/strokes.jsonl",
-      "seq": 48679
-    },
-    {
-      "at": "2026-12-24T15:01:38+00:00",
-      "kind": "devlog",
-      "path": "docs/DEVLOG.md",
-      "seq": 48680
-    },
-    {
-      "at": "2026-12-24T15:01:58+00:00",
-      "kind": "garden",
-      "path": "docs/GARDEN.md",
-      "seq": 48681
-    },
-    {
-      "at": "2026-12-24T15:02:45+00:00",
-      "kind": "note",
-      "path": "notes/limits.md",
-      "seq": 48682
-    },
-    {
-      "at": "2026-12-24T15:03:03+00:00",
-      "kind": "metrics",
-      "path": "docs/METRICS.md",
-      "seq": 48683
-    },
-    {
-      "at": "2026-12-24T15:03:49+00:00",
-      "kind": "snippet",
-      "path": "notes/history.md",
-      "seq": 48684
-    },
-    {
-      "at": "2026-12-24T15:04:10+00:00",
-      "kind": "thought",
-      "path": "data/strokes.jsonl",
-      "seq": 48685
-    },
-    {
-      "at": "2026-12-24T15:05:01+00:00",
-      "kind": "devlog",
-      "path": "docs/DEVLOG.md",
-      "seq": 48686
-    },
-    {
-      "at": "2026-12-24T15:05:18+00:00",
-      "kind": "garden",
-      "path": "docs/GARDEN.md",
-      "seq": 48687
-    },
-    {
-      "at": "2026-12-24T15:06:09+00:00",
-      "kind": "note",
-      "path": "notes/limits.md",
-      "seq": 48688
-    },
-    {
-      "at": "2026-12-24T15:06:24+00:00",
-      "kind": "metrics",
-      "path": "docs/METRICS.md",
-      "seq": 48689
-    },
-    {
       "at": "2026-12-24T15:07:15+00:00",
       "kind": "snippet",
       "path": "notes/history.md",
@@ -2399,15 +2321,93 @@
       "kind": "devlog",
       "path": "docs/DEVLOG.md",
       "seq": 49076
+    },
+    {
+      "at": "2026-12-31T19:07:04+00:00",
+      "kind": "garden",
+      "path": "docs/GARDEN.md",
+      "seq": 49077
+    },
+    {
+      "at": "2026-12-31T19:07:19+00:00",
+      "kind": "note",
+      "path": "notes/limits.md",
+      "seq": 49078
+    },
+    {
+      "at": "2026-12-31T19:07:41+00:00",
+      "kind": "metrics",
+      "path": "docs/METRICS.md",
+      "seq": 49079
+    },
+    {
+      "at": "2026-12-31T19:07:57+00:00",
+      "kind": "snippet",
+      "path": "notes/history.md",
+      "seq": 49080
+    },
+    {
+      "at": "2026-12-31T19:08:44+00:00",
+      "kind": "thought",
+      "path": "data/strokes.jsonl",
+      "seq": 49081
+    },
+    {
+      "at": "2026-12-31T19:09:01+00:00",
+      "kind": "devlog",
+      "path": "docs/DEVLOG.md",
+      "seq": 49082
+    },
+    {
+      "at": "2026-12-31T19:09:52+00:00",
+      "kind": "garden",
+      "path": "docs/GARDEN.md",
+      "seq": 49083
+    },
+    {
+      "at": "2026-12-31T19:10:11+00:00",
+      "kind": "note",
+      "path": "notes/reading.md",
+      "seq": 49084
+    },
+    {
+      "at": "2026-12-31T19:11:00+00:00",
+      "kind": "metrics",
+      "path": "docs/METRICS.md",
+      "seq": 49085
+    },
+    {
+      "at": "2026-12-31T19:11:19+00:00",
+      "kind": "snippet",
+      "path": "notes/history.md",
+      "seq": 49086
+    },
+    {
+      "at": "2026-12-31T19:12:06+00:00",
+      "kind": "thought",
+      "path": "data/strokes.jsonl",
+      "seq": 49087
+    },
+    {
+      "at": "2026-12-31T19:12:26+00:00",
+      "kind": "devlog",
+      "path": "docs/DEVLOG.md",
+      "seq": 49088
+    },
+    {
+      "at": "2026-12-31T19:13:16+00:00",
+      "kind": "garden",
+      "path": "docs/GARDEN.md",
+      "seq": 49089
     }
   ],
-  "seq": 49077,
+  "seq": 49090,
   "tally": {
-    "devlog": 8125,
-    "garden": 8124,
-    "metrics": 8124,
-    "note": 8124,
-    "snippet": 8124,
-    "thought": 8124
+    "devlog": 8127,
+    "garden": 8127,
+    "metrics": 8126,
+    "note": 8126,
+    "snippet": 8126,
+    "thought": 8126
   }
 }
