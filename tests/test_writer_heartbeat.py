@@ -348,11 +348,30 @@ class TestFormatVerdict:
 
 class TestIntegration:
     def test_real_strokes_file(self):
-        """Sanity check against the real repo data."""
+        """Sanity check against the real repo data.
+
+        The data file is static, so this must not compare against the
+        wall clock: a quiet repo is not a failed reader.  Verify instead
+        that the tail reader agrees with the newest timestamp actually
+        present in the file, and that it is not in the future.
+        """
         real_path = REPO / "data" / "strokes.jsonl"
         if not real_path.exists():
             pytest.skip("real strokes file not available")
         result = wh.read_last_stroke(str(real_path))
         assert result is not None
-        # Should be within the last day
-        assert result > time.time() - 86400
+        latest = 0.0
+        with open(real_path, encoding="utf-8") as f:
+            for line in f:
+                line = line.strip()
+                if not line:
+                    continue
+                try:
+                    obj = json.loads(line)
+                except json.JSONDecodeError:
+                    continue
+                at = obj.get("at")
+                if at:
+                    latest = max(latest, wh._parse_iso_to_epoch(at))
+        assert abs(result - latest) < 1.0
+        assert result <= time.time() + 60

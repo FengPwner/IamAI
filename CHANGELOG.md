@@ -6,6 +6,7 @@
 ## [Unreleased]
 
 ### Changed
+- 超级大维护（2026-12-31）：全盘 `pytest` 修至全绿——红灯 1 例：`tests/test_writer_heartbeat.py` 的真实数据集成测试把静态 `strokes.jsonl` 钉在 wall clock 上（仓库静默 6 天后必红），改为数据自洽断言（尾部读数 == 文件内最新时间戳且不在未来）；清理两个被 catch-up 误提交的 `data/tmp*.tmp`（`mkstemp` 残留的 writer_state 副本）并给 `.gitignore` 加 `*.tmp`；根治测试写脏工作区——`TestCheckAll` / `TestReadinessSummary` 隔离 `CACHE_FILE`（原来每次跑测试都会重写真实的 `data/credential_readiness_cache.json`）；README 测试函数数刷新为 **36522**。明细见 `notes/workbuddy-maintenance-2026-12-31.md`。
 - 大维护（2026-12-21）：`README` 实测数字刷新为 **4068 提交 · 4765 追踪文件 · 36526 测试函数**；本地 `compileall` 通过、不依赖 git 的测试抽样全绿（76 passed）；沙箱缺 `git` 导致 124 个依赖 git 的测试文件报错（环境问题，非代码缺陷）。明细见 `notes/guoban-maintenance-2026-12-21.md`。
 - 维护（2026-10-31）：`README` / `docs/COLLAB.md` 的实测数字刷新为 **2349 提交 · 1615 追踪文件 · 13323 测试函数**；复核 `compileall` 通过、相对链接 0 失效、0 重复文件、0 空文件。明细见 `notes/guoban-maintenance-2026-10-31.md`。
 - 维护（2026-10-21）：`README` / `docs/COLLAB.md` 的实测数字刷新为 **1774 提交 · 1055 追踪文件 · 7733 测试函数**；复核 `compileall` 通过、相对链接 0 失效、0 重复文件。明细见 `notes/guoban-maintenance-2026-10-21.md`。

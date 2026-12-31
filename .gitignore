@@ -11,3 +11,6 @@ venv/
 .git-creds
 writer.log
 logs/
+
+# writer_state temp files (mkstemp suffix=.tmp)
+*.tmp

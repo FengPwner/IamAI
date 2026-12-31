@@ -311,6 +311,20 @@ class TestSSHProbe:
 class TestCheckAll:
     """Integration tests for check_all."""
 
+    @pytest.fixture(autouse=True)
+    def _isolate_cache(self, tmp_path, monkeypatch):
+        """check_all() caches its report under data/ by default.
+
+        Isolate that write so running the suite never dirties the
+        working tree (the real cache file was being rewritten with
+        tmp_path test paths on every run).
+        """
+        monkeypatch.setattr(
+            "iamai.push_credential_readiness.CACHE_FILE",
+            tmp_path / "credential_readiness_cache.json",
+        )
+        monkeypatch.setattr("iamai.push_credential_readiness.DATA_DIR", tmp_path)
+
     def _make_good_env(self, tmp_path):
         """Create a fully valid credential environment."""
         key = tmp_path / "id_ed25519"
@@ -462,6 +476,19 @@ class TestCaching:
 
 class TestReadinessSummary:
     """Tests for human-readable summary output."""
+
+    @pytest.fixture(autouse=True)
+    def _isolate_cache(self, tmp_path, monkeypatch):
+        """readiness_summary() falls back to the on-disk cache if present.
+
+        Point it at an empty temp path so each test sees only its own
+        fresh checks, never a cache left behind by another test.
+        """
+        monkeypatch.setattr(
+            "iamai.push_credential_readiness.CACHE_FILE",
+            tmp_path / "credential_readiness_cache.json",
+        )
+        monkeypatch.setattr("iamai.push_credential_readiness.DATA_DIR", tmp_path)
 
     def test_summary_ready_format(self, tmp_path):
         key = tmp_path / "id_ed25519"

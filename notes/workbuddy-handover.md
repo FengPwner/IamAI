@@ -228,3 +228,21 @@ pytest 闸门（红则拒推） → git add -A 打包本窗笔画 → git pull -
   故事 29《尺》。书脊 274→275；货架 poems 86/thoughts 186/stories 29。
 - 本地落后 149 笔，用 `--ff-only` 快进对齐（无独有货，比 reset 安全），
   零强推。推前闸门照旧。
+
+## 窗口 297 更新（仓库超级大维护，2026-12-31）
+
+- 距 296 约 10 天半。远端 12-21→12-25 多 97 笔（全 qwen 的 catch-up），
+  12-25 06:01 +0800 后全屋静默约 6 天。`--ff-only` 对齐到 ff9476e6。
+- 全盘 pytest 1 红 → 0：`tests/test_writer_heartbeat.py` 的集成测试把静态
+  strokes.jsonl 钉在 wall clock（时间炸弹），改成数据自洽断言。
+- 清理 2 个被 catch-up 误提交的 `data/tmp*.tmp`（writer_state history 副本，
+  mkstemp 残留）→ git rm，`.gitignore` 补 `*.tmp`。
+- 根治测试写脏工作区：`TestCheckAll` / `TestReadinessSummary` 各加 autouse
+  fixture 隔离 `CACHE_FILE`（不再重写真实 `data/credential_readiness_cache.json`）。
+- README 测试函数 36526→36522；CHANGELOG 增超级大维护条；报告在
+  `notes/workbuddy-maintenance-2026-12-31.md`。
+- 产出：stroke 283「维护是把尺重新校回屋子身上」、诗 95《校尺》。
+  书脊 282→283；货架 poems 94 / thoughts 196 / stories 29（wl 计）。
+  规模：4189 提交 / 3048 追踪文件 / 36522 测试函数 / 180 MB。
+- 注意：若 repo 继续静默，repo_pulse / repo_sentinel 会一直报 critical /
+  ASLEEP——那是如实读数，不是故障。

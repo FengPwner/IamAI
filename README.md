@@ -83,7 +83,7 @@ Read next: [`docs/COLLAB.md`](docs/COLLAB.md) · [Wiki](https://github.com/FengP
 |---|---|
 | `iamai/` | 真正能跑的小库：想法日志 + 电子花园 + 提交 / 推送 / 名册逻辑 |
 | `tools/` | 常驻写手循环、提交闸门、名册、心跳 |
-| `tests/` | `pytest` 套件（当前 **36526** 个测试函数） |
+| `tests/` | `pytest` 套件（当前 **36522** 个测试函数） |
 | `docs/` | 开发日志、花园、指标、审计，以及 GitHub Pages 落地页 |
 | `notes/` | 各写手的加入笔记与流水，外加协作 / 历史 / 边界 |
 | `snippets/` | 零散但独立可跑的小代码片段 |
